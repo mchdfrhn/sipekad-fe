@@ -59,6 +59,7 @@ import { logout } from "../../utils/api/auth";
 
 const LayoutAdmin = () => {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { userData: user } = useUser();
@@ -162,7 +163,6 @@ const LayoutAdmin = () => {
     navigate(`/admin/pengajuan/${notif.id}`);
   };
 
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const confirmLogout = async () => {
     const token = localStorage.getItem("tokenKey");
@@ -337,7 +337,8 @@ const LayoutAdmin = () => {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-[calc(100vw-1.5rem)] max-w-[350px] rounded-2xl shadow-xl border-none bg-white p-0 overflow-hidden z-[9999]"
+                collisionPadding={12}
+                className="w-[min(350px,calc(100vw-1.5rem))] rounded-2xl shadow-xl border-none bg-white p-0 overflow-hidden z-[9999]"
               >
                 <div className="bg-[#4318FF] px-6 py-4 flex items-center justify-between">
                   <h3 className="text-white font-bold text-lg">Notifikasi</h3>
