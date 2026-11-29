@@ -1,4 +1,13 @@
-import { ArrowLeft, ArrowRight, Send, Eye, Filter, Play } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Send,
+  Eye,
+  Filter,
+  Play,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
 import { STATUS_LABEL_ADMIN, ACTIVE_STATUSES } from "../../../utils/constant";
 import { motion as Motion } from "motion/react";
 import { useEffect, useState, useCallback } from "react";
@@ -225,18 +234,90 @@ export const TablePengajuan = ({
       transition={{ duration: 0.5 }}
       className="w-full overflow-x-auto mt-4 px-4 md:px-0"
     >
-      <table className="w-full">
+      {/* Phones: cards instead of a table that would need sideways scrolling */}
+      <div className="md:hidden space-y-3">
+        {(onTypeFilter || onStatusFilter) && (
+          <div className="flex gap-2">
+            {onTypeFilter && (
+              <FilterChip
+                label="Jenis"
+                options={typeOptions}
+                current={currentType}
+                onSelect={onTypeFilter}
+              />
+            )}
+            {onStatusFilter && (
+              <FilterChip
+                label="Status"
+                options={statusOptions}
+                current={currentStatus}
+                onSelect={onStatusFilter}
+              />
+            )}
+          </div>
+        )}
+        {requests.length === 0 ? (
+          <EmptyState
+            variant="search"
+            title="Tidak ada pengajuan"
+            description="Tidak ada pengajuan yang cocok dengan filter saat ini."
+          />
+        ) : (
+          requests.map((value, index) => (
+            <Link
+              key={value.id ?? index}
+              to={`/admin/pengajuan/${value.id}`}
+              className="flex items-start gap-3 rounded-2xl border border-gray-100 bg-white p-3.5 active:bg-indigo-50/50 transition-colors"
+            >
+              {!dontDisplayUsername && (
+                <Avatar className="h-9 w-9 shrink-0 border border-indigo-100">
+                  <AvatarImage src={value.url_photo} className="object-cover" />
+                  <AvatarFallback className="bg-gradient-to-br from-[#4318FF] to-[#7C5FFF] text-white font-bold text-xs">
+                    {value.full_name?.charAt(0) || "U"}
+                  </AvatarFallback>
+                </Avatar>
+              )}
+              <div className="min-w-0 flex-1 space-y-1">
+                {!dontDisplayUsername && (
+                  <p className="text-sm font-bold text-[#2B3674] truncate">
+                    {value.full_name}
+                  </p>
+                )}
+                <p className="text-sm font-semibold text-[#4318FF] leading-snug">
+                  {value.type}
+                </p>
+                {value.message && (
+                  <p className="text-xs text-gray-500 line-clamp-2">{value.message}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <StatusBadgeAdmin status={value.status} />
+                  <span className="text-[11px] font-medium text-gray-400">
+                    {new Date(value.created_at).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 self-center text-gray-300" />
+            </Link>
+          ))
+        )}
+      </div>
+
+      <table className="hidden md:table w-full">
         <thead>
           <tr className="border-b border-gray-100">
-            <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+            <th className="hidden sm:table-cell px-3 md:px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
               No
             </th>
             {!dontDisplayUsername && (
-              <th className="px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+              <th className="px-3 md:px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
                 Nama Pemohon
               </th>
             )}
-            <th className="px-6 py-3 text-left whitespace-nowrap">
+            <th className="px-3 md:px-6 py-3 text-left whitespace-nowrap">
               <DropdownMenu>
                 <DropdownMenuTrigger className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-[#4318FF] focus:outline-none transition-colors cursor-pointer">
                   Jenis Surat <Filter className="h-3 w-3" />
@@ -257,13 +338,13 @@ export const TablePengajuan = ({
                 </DropdownMenuContent>
               </DropdownMenu>
             </th>
-            <th className="hidden md:table-cell px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+            <th className="hidden md:table-cell px-3 md:px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
               Pesan
             </th>
-            <th className="hidden lg:table-cell px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+            <th className="hidden lg:table-cell px-3 md:px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
               Tanggal
             </th>
-            <th className="px-6 py-3 text-left whitespace-nowrap">
+            <th className="px-3 md:px-6 py-3 text-left whitespace-nowrap">
               <DropdownMenu>
                 <DropdownMenuTrigger className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-[#4318FF] focus:outline-none transition-colors cursor-pointer">
                   Status <Filter className="h-3 w-3" />
@@ -286,7 +367,7 @@ export const TablePengajuan = ({
                 </DropdownMenuContent>
               </DropdownMenu>
             </th>
-            <th className="px-6 py-3 text-center text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-3 md:px-6 py-3 text-center text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
               Aksi
             </th>
           </tr>
@@ -314,14 +395,14 @@ export const TablePengajuan = ({
                     index % 2 === 0 ? "bg-white" : "bg-gray-50/50"
                   }`}
                 >
-                  <td className="px-4 md:px-6 py-2.5 whitespace-nowrap">
+                  <td className="hidden sm:table-cell px-3 md:px-6 py-2.5 whitespace-nowrap">
                     <span className="text-xs md:text-sm font-bold text-[#2B3674]">
                       {(page - 1) * limit + index + 1}
                     </span>
                   </td>
 
                   {!dontDisplayUsername && (
-                    <td className="px-4 md:px-6 py-2.5">
+                    <td className="px-3 md:px-6 py-2.5">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-6 w-6 md:h-8 md:w-8 shrink-0 border border-indigo-100">
                           <AvatarImage
@@ -342,7 +423,7 @@ export const TablePengajuan = ({
                     </td>
                   )}
 
-                  <td className="px-4 md:px-6 py-2.5">
+                  <td className="px-3 md:px-6 py-2.5">
                     <div className="flex flex-col gap-1 items-start">
                       <span className="text-xs md:text-sm font-bold text-[#2B3674]">
                         {value.type}
@@ -370,7 +451,7 @@ export const TablePengajuan = ({
                     </div>
                   </td>
 
-                  <td className="hidden md:table-cell px-6 py-2.5 max-w-[300px]">
+                  <td className="hidden md:table-cell px-3 md:px-6 py-2.5 max-w-[300px]">
                     <span
                       className="text-sm text-gray-500 block truncate"
                       title={value.message}
@@ -379,7 +460,7 @@ export const TablePengajuan = ({
                     </span>
                   </td>
 
-                  <td className="hidden lg:table-cell px-6 py-2.5">
+                  <td className="hidden lg:table-cell px-3 md:px-6 py-2.5">
                     <span className="text-xs md:text-sm font-bold text-[#2B3674]">
                       {new Date(value.created_at).toLocaleDateString("id-ID", {
                         day: "numeric",
@@ -389,11 +470,11 @@ export const TablePengajuan = ({
                     </span>
                   </td>
 
-                  <td className="px-4 md:px-6 py-2.5 text-center">
+                  <td className="px-3 md:px-6 py-2.5 text-center">
                     <StatusBadgeAdmin status={value.status} />
                   </td>
 
-                  <td className="px-4 md:px-6 py-2.5">
+                  <td className="px-3 md:px-6 py-2.5">
                     <div className="flex justify-center">
                       <Link to={`/admin/pengajuan/${value.id}`}>
                         <Button
@@ -425,7 +506,7 @@ export const TablePengajuan = ({
                   >
                     <td
                       colSpan={dataKey.length}
-                      className="px-4 md:px-6 py-2.5 whitespace-nowrap"
+                      className="px-3 md:px-6 py-2.5 whitespace-nowrap"
                     >
                       &nbsp;
                     </td>
@@ -448,6 +529,41 @@ const statusBadgeStyles = {
   rejected: "bg-red-50 text-red-600 border-red-200",
   canceled: "bg-red-50 text-red-600 border-red-200",
   completed: "bg-green-50 text-green-600 border-green-200",
+};
+
+const FilterChip = ({ label, options, current, onSelect }) => {
+  const active = current && current !== "default";
+  const selected = options.find((o) => o.value === current);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={`flex min-w-0 flex-1 items-center justify-between gap-1 rounded-full border px-3.5 h-10 text-xs font-bold transition-colors ${
+          active
+            ? "border-[#4318FF] bg-indigo-50 text-[#4318FF]"
+            : "border-gray-200 bg-white text-[#2B3674]"
+        }`}
+      >
+        <span className="truncate">
+          {active ? selected?.label : label}
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="bg-white max-h-[60dvh] overflow-y-auto border-none shadow-xl"
+      >
+        {options.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            onClick={() => onSelect(option.value)}
+            className={`cursor-pointer font-bold px-4 py-2.5 rounded-lg ${current === option.value ? "bg-indigo-50 text-[#4318FF]" : "text-[#2B3674]"}`}
+          >
+            {option.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 };
 
 const StatusBadgeAdmin = ({ status }) => (

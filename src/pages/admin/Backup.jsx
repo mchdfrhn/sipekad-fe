@@ -296,8 +296,8 @@ const Backup = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="rounded-xl border border-gray-100 overflow-hidden">
-                <table className="w-full text-sm">
+              <div className="rounded-xl border border-gray-100 overflow-x-auto">
+                <table className="w-full text-sm min-w-[560px]">
                   <thead className="bg-gray-50/50">
                     <tr className="border-b border-gray-100">
                       <th className="px-4 py-3 text-left text-[10px] uppercase font-bold text-[#718096]">Nama File</th>

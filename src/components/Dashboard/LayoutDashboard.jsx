@@ -29,6 +29,7 @@ import {
   Plus,
   ShieldCheck,
   ArrowLeft,
+  User,
 } from "lucide-react";
 
 import {
@@ -40,7 +41,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { motion as Motion, AnimatePresence } from "motion/react";
 import { useState, useEffect, useRef } from "react";
@@ -60,6 +67,9 @@ const LayoutDashboard = () => {
   // Local state for search input to ensure smooth typing
   const [searchValue, setSearchValue] = useState(searchParams.get("q") || "");
   const debounceTimer = useRef(null);
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  // Only these pages read the `q` param, so the mobile search toggle is shown only there.
+  const isSearchable = /^\/dashboard\/request\/?$/.test(pathname);
 
   // Check if current page is Dashboard (exact match for /dashboard or /dashboard/)
   const isDashboard = pathname === "/dashboard" || pathname === "/dashboard/";
@@ -108,15 +118,14 @@ const LayoutDashboard = () => {
       const { getDashboardActivities } =
         await import("../../utils/api/dashboardValue");
       await getDashboardActivities(
-        (activities) => {
-          // activities fetched but not used in this component
-        },
+        // activities are fetched but not used in this component
+        () => {},
         (notifs) => {
           setNotifications(notifs || []);
           setUnreadCount(notifs?.filter((n) => !n.is_read).length || 0);
         },
       );
-    } catch (err) {
+    } catch {
       // silent — toast not shown; fetch failure is non-critical
     }
   };
@@ -133,7 +142,7 @@ const LayoutDashboard = () => {
       const { markAsRead } = await import("../../utils/api/dashboardValue");
       await markAsRead(id);
       fetchDashboardData();
-    } catch (err) {
+    } catch {
       // silent — mark-as-read failure non-critical
     }
   };
@@ -200,7 +209,7 @@ const LayoutDashboard = () => {
 
   return (
     <>
-    <div className="flex h-screen w-full bg-[#F4F7FE] overflow-hidden">
+    <div className="flex h-dvh w-full bg-[#F4F7FE] overflow-hidden">
       {/* Sidebar - Fixed on Desktop */}
       <div className="hidden md:block w-[280px] shrink-0 bg-white h-full relative z-20">
         <SidebarDashboard />
@@ -219,17 +228,17 @@ const LayoutDashboard = () => {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="bg-emerald-600 text-white px-6 py-2 flex items-center justify-between shadow-md overflow-hidden"
+              className="bg-emerald-600 text-white px-3 md:px-6 py-2 flex items-center justify-between gap-3 shadow-md overflow-hidden"
             >
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4" />
-                <p className="text-sm font-bold">
-                  Anda sedang login sebagai <span className="underline">{user.full_name}</span> (Mode Impersonasi)
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <p className="text-xs md:text-sm font-bold truncate">
+                  <span className="hidden sm:inline">Anda sedang login sebagai </span><span className="underline">{user.full_name}</span><span className="hidden sm:inline"> (Mode Impersonasi)</span>
                 </p>
               </div>
               <button type="button"
                 onClick={handleBackToAdmin}
-                className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 px-3 py-1 rounded-full text-xs font-bold transition-all border border-white/30"
+                className="shrink-0 flex items-center gap-1.5 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full text-xs font-bold transition-all border border-white/30"
               >
                 <ArrowLeft className="h-3 w-3" />
                 Kembali ke Admin
@@ -240,12 +249,30 @@ const LayoutDashboard = () => {
 
         {/* Sticky Header */}
 
-        <header className="px-6 py-4 bg-[#F4F7FE]/85 backdrop-blur-md">
+        <header className="px-3 py-3 md:px-6 md:py-4 bg-[#F4F7FE]/85 backdrop-blur-md">
           <div
-            className={`flex items-center justify-between gap-4 bg-white rounded-full pl-6 pr-2.5 py-2.5 transition-shadow duration-300 ${
+            className={`flex items-center justify-between gap-2 md:gap-4 bg-white rounded-full pl-1.5 md:pl-6 pr-1.5 md:pr-2.5 py-1.5 md:py-2.5 transition-shadow duration-300 ${
               scrolled ? "shadow-[0_8px_30px_rgba(67,24,255,0.08)]" : "shadow-sm"
             }`}
           >
+          {/* Mobile Sidebar Toggle */}
+          <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0 md:hidden rounded-full hover:bg-gray-100 h-10 w-10"
+              >
+                <Menu className="h-5 w-5 text-gray-500" />
+                <span className="sr-only">Buka menu navigasi</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 border-r-0 w-[85vw] max-w-[300px]">
+              <SheetTitle className="sr-only">Menu navigasi</SheetTitle>
+              <SheetDescription className="sr-only">Daftar halaman aplikasi</SheetDescription>
+              <SidebarDashboard onClose={() => setIsSheetOpen(false)} />
+            </SheetContent>
+          </Sheet>
           <Motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -285,7 +312,7 @@ const LayoutDashboard = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5 }}
-            className="flex items-center gap-3 shrink-0"
+            className="flex items-center gap-0.5 md:gap-3 shrink-0"
           >
             {/* Header Actions Portal Target */}
             <div id="header-actions" className="flex items-center gap-2"></div>
@@ -312,26 +339,27 @@ const LayoutDashboard = () => {
               </div>
             )}
 
-            {/* Mobile Sidebar Toggle */}
-            <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 md:hidden rounded-full hover:bg-gray-100"
-                >
-                  <Menu className="h-5 w-5 text-gray-500" />
-                  <span className="sr-only">Toggle navigation menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="p-0 border-r-0">
-                <SidebarDashboard onClose={() => setIsSheetOpen(false)} />
-              </SheetContent>
-            </Sheet>
+            {/* Mobile search toggle */}
+            {isSearchable && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowMobileSearch((v) => !v)}
+                aria-label={showMobileSearch ? "Tutup pencarian" : "Cari"}
+                aria-expanded={showMobileSearch}
+                className={cn(
+                  "md:hidden h-10 w-10 rounded-full text-gray-400 hover:text-[#4318FF]",
+                  (showMobileSearch || searchValue) && "text-[#4318FF] bg-indigo-50",
+                )}
+              >
+                <Search className="h-5 w-5" />
+              </Button>
+            )}
+
 
             {/* Buat Pengajuan Baru Button */}
             <Link to={"/dashboard/request"} title="Buat Pengajuan" aria-label="Buat Pengajuan">
-              <Button className="bg-[#4318FF] hover:bg-[#3311CC] text-white rounded-full px-3 2xl:px-5 py-2.5 text-sm font-bold shadow-[var(--shadow-brand-sm)] hover:shadow-[var(--shadow-brand-md)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 flex items-center whitespace-nowrap">
+              <Button className="bg-[#4318FF] hover:bg-[#3311CC] text-white rounded-full h-10 px-3 2xl:px-5 py-2.5 text-sm font-bold shadow-[var(--shadow-brand-sm)] hover:shadow-[var(--shadow-brand-md)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 flex items-center whitespace-nowrap">
                 <Plus className="h-4 w-4" />
                 <span className="hidden 2xl:inline ml-2">Buat Pengajuan</span>
               </Button>
@@ -343,7 +371,8 @@ const LayoutDashboard = () => {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="relative rounded-full text-gray-400 hover:text-[#4318FF] transition-colors"
+                  aria-label="Notifikasi"
+                  className="relative h-10 w-10 rounded-full text-gray-400 hover:text-[#4318FF] transition-colors"
                 >
                   <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
@@ -353,7 +382,7 @@ const LayoutDashboard = () => {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-[350px] rounded-2xl shadow-xl border-none bg-white p-0 overflow-hidden font-bold"
+                className="w-[calc(100vw-1.5rem)] max-w-[350px] rounded-2xl shadow-xl border-none bg-white p-0 overflow-hidden font-bold"
               >
                 <div className="bg-[#4318FF] px-6 py-4 flex items-center justify-between">
                   <div>
@@ -365,7 +394,7 @@ const LayoutDashboard = () => {
                     </p>
                   </div>
                 </div>
-                <div className="max-h-[400px] overflow-y-auto p-2 no-scrollbar">
+                <div className="max-h-[min(400px,60dvh)] overflow-y-auto p-2 no-scrollbar">
                   {notifications.length > 0 ? (
                     notifications.map((notif) => (
                       <DropdownMenuItem
@@ -415,7 +444,7 @@ const LayoutDashboard = () => {
             </DropdownMenu>
 
             {/* Info Icon */}
-            <Link to="/dashboard/settings" title="Pengaturan">
+            <Link to="/dashboard/settings" title="Pengaturan" aria-label="Pengaturan" className="hidden md:inline-flex">
               <Button
                 variant="ghost"
                 size="icon"
@@ -428,7 +457,7 @@ const LayoutDashboard = () => {
             {/* Profile Pill */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <div className="flex items-center gap-3 cursor-pointer p-1 pr-4 hover:bg-gray-50 rounded-full transition-colors">
+                <div className="flex items-center gap-3 cursor-pointer p-1 md:pr-4 hover:bg-gray-50 rounded-full transition-colors">
                   <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
                     <AvatarImage
                       src={user.url_photo}
@@ -463,6 +492,13 @@ const LayoutDashboard = () => {
                 <div className="p-2">
                   <DropdownMenuItem
                     className="cursor-pointer font-bold text-gray-600 focus:bg-indigo-50 focus:text-[#4318FF] rounded-xl px-4 py-2.5 transition-colors"
+                    onClick={() => navigate("/dashboard/user")}
+                  >
+                    <User className="mr-3 h-4 w-4 text-gray-400 group-focus:text-[#4318FF]" />
+                    <span>Profil Saya</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer font-bold text-gray-600 focus:bg-indigo-50 focus:text-[#4318FF] rounded-xl px-4 py-2.5 transition-colors"
                     onClick={() => navigate("/dashboard/settings")}
                   >
                     <Settings className="mr-3 h-4 w-4 text-gray-400 group-focus:text-[#4318FF]" />
@@ -492,6 +528,32 @@ const LayoutDashboard = () => {
             </DropdownMenu>
           </Motion.div>
           </div>
+          {/* Mobile search row */}
+          {isSearchable && (showMobileSearch || searchValue) && (
+            <div className="md:hidden mt-2 relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#2B3674]" />
+              <input
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                placeholder="Cari..."
+                value={searchValue}
+                onChange={handleSearchChange}
+                autoFocus={showMobileSearch && !searchValue}
+                className="w-full h-11 pl-11 pr-11 rounded-full bg-white shadow-sm outline-none text-base text-[#2B3674] placeholder-gray-400 font-medium focus:ring-2 focus:ring-[#4318FF]/20"
+              />
+              {searchValue && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-gray-100"
+                >
+                  <X className="h-4 w-4 text-gray-400" />
+                </button>
+              )}
+            </div>
+          )}
         </header>
         </div>
 

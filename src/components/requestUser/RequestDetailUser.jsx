@@ -495,7 +495,7 @@ const RequestDetailUser = () => {
           }}
         >
           <Card
-            className="w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-[20px] border-none shadow-2xl relative"
+            className="w-full max-w-4xl h-[85dvh] md:h-auto md:max-h-[90vh] overflow-hidden rounded-[20px] border-none shadow-2xl relative flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute top-4 right-4 z-10">
@@ -506,15 +506,16 @@ const RequestDetailUser = () => {
                   setShowFrameRequest(false);
                   setShowFrameResponse(false);
                 }}
-                className="h-10 w-10 rounded-full bg-white/20 backdrop-blur-md text-white hover:bg-white hover:text-[#2B3674] transition-all"
+                aria-label="Tutup pratinjau"
+                className="h-10 w-10 rounded-full bg-[#2B3674]/70 backdrop-blur-md text-white hover:bg-white hover:text-[#2B3674] transition-all"
               >
                 <X className="h-6 w-6" />
               </Button>
             </div>
-            <div className="p-1 h-full min-h-[500px]">
+            <div className="p-1 flex-1 min-h-0 md:min-h-[500px]">
               <IframeRequest
                 url={selectedResponseUrl}
-                className="w-full h-[600px] border-none rounded-[20px]"
+                className="w-full h-full md:h-[600px] border-none rounded-[20px]"
               />
             </div>
           </Card>

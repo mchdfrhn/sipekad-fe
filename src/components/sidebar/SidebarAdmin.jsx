@@ -55,7 +55,7 @@ const SidebarAdmin = ({ className, onClose }) => {
   return (
     <div
       className={cn(
-        "flex flex-col h-screen bg-white border-r transition-all duration-300 font-jakarta",
+        "flex flex-col h-full bg-white border-r transition-all duration-300 font-jakarta",
         className,
       )}
       style={{ borderRight: "1px solid rgba(67,24,255,0.06)" }}
@@ -65,7 +65,7 @@ const SidebarAdmin = ({ className, onClose }) => {
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mx-4 mt-4 rounded-2xl px-4 py-5 flex items-center gap-3 bg-gradient-to-r from-indigo-50/50 to-purple-50/30"
+        className="mx-4 mt-4 mr-12 md:mr-4 rounded-2xl px-4 py-5 flex items-center gap-3 bg-gradient-to-r from-indigo-50/50 to-purple-50/30"
       >
         <img
           src="/sttimage.png"
@@ -90,7 +90,7 @@ const SidebarAdmin = ({ className, onClose }) => {
         </div>
       </Motion.div>
 
-      <Separator className="mx-4 my-3" style={{ borderColor: "rgba(67,24,255,0.10)" }} />
+      <Separator className="mx-4 my-3 w-auto" style={{ borderColor: "rgba(67,24,255,0.10)" }} />
 
       {/* Nav */}
       <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">

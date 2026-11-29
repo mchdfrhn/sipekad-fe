@@ -117,7 +117,7 @@ const UserDetail = () => {
         title="Detail Pengguna"
         description="Informasi akun dan riwayat pengajuan"
         actions={
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 md:gap-3">
           <button type="button"
             onClick={() => setAlertReset(true)}
             disabled={isResetting}
@@ -136,7 +136,7 @@ const UserDetail = () => {
           </button>
           <button type="button"
             onClick={() => setShowForm(!showForm)}
-            className="flex items-center gap-2 px-4 py-3 mr-2 bg-[#4318FF] text-white rounded-full text-sm shadow-[var(--shadow-brand-sm)] hover:shadow-[var(--shadow-brand-md)] hover:scale-[1.02] transition-all duration-300 font-bold"
+            className="flex items-center gap-2 px-4 py-3 md:mr-2 bg-[#4318FF] text-white rounded-full text-sm shadow-[var(--shadow-brand-sm)] hover:shadow-[var(--shadow-brand-md)] hover:scale-[1.02] transition-all duration-300 font-bold"
           >
             <Pen className="h-4 w-4" />
             <span>Perbarui Pengguna</span>
@@ -164,7 +164,7 @@ const UserDetail = () => {
             </div>
           </div>
 
-          <div className="flex-1 grid grid-cols-2 lg:grid-cols-3 gap-y-6 gap-x-12 w-full">
+          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-6 gap-x-12 w-full min-w-0">
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 leading-none">
                 Nama Lengkap
@@ -193,7 +193,7 @@ const UserDetail = () => {
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 leading-none">
                 Alamat Email
               </p>
-              <p className="text-sm font-semibold text-[#2B3674]">
+              <p className="text-sm font-semibold text-[#2B3674] break-all">
                 {userDetail?.email || "-"}
               </p>
             </div>

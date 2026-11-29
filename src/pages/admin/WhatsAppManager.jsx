@@ -161,7 +161,7 @@ const WhatsAppManager = () => {
     <div className="space-y-6 animate-in fade-in duration-500">
       <PageHeader icon={MessageSquare} tone="green" title="Manajer WhatsApp" description="Kelola koneksi dan kirim pesan WhatsApp"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button 
               variant="outline" 
               onClick={() => { fetchStatus(); fetchLogs(); }} 

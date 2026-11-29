@@ -27,7 +27,7 @@ const PageHeader = ({ icon, tone = "brand", title, description, actions, backTo,
           {backLabel}
         </Link>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3 min-w-0">
           {Icon && (
             <div className={cn("h-11 w-11 shrink-0 rounded-2xl flex items-center justify-center", TONES[tone] || TONES.brand)}>
@@ -35,7 +35,7 @@ const PageHeader = ({ icon, tone = "brand", title, description, actions, backTo,
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-[#2B3674] leading-tight">{title}</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#2B3674] leading-tight">{title}</h1>
             {description && <p className="text-sm text-[#718096] mt-0.5">{description}</p>}
           </div>
         </div>

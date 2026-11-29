@@ -78,11 +78,11 @@ const TableResponse = ({ dataKey, response }) => {
       {selectedFileUrl && (
         <div
           onClick={() => setSelectedFileUrl(null)}
-          className="fixed inset-0 w-screen h-screen bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-4"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-3 md:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl bg-white rounded-xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+            className="w-full max-w-4xl bg-white rounded-xl overflow-hidden shadow-2xl flex flex-col h-[85dvh] md:h-auto md:max-h-[90vh]"
           >
             <div className="p-4 border-b flex justify-between items-center bg-white z-10">
               <h3 className="font-bold text-lg text-gray-800">
@@ -96,10 +96,10 @@ const TableResponse = ({ dataKey, response }) => {
                 Tutup
               </Button>
             </div>
-            <div className="flex-1 overflow-auto bg-gray-100 p-4">
+            <div className="flex-1 min-h-0 overflow-auto bg-gray-100 p-2 md:p-4">
               <IframeRequest
                 url={selectedFileUrl}
-                className="w-full h-full min-h-[500px]"
+                className="w-full h-full md:min-h-[500px]"
               />
             </div>
           </div>

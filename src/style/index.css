@@ -421,3 +421,13 @@
     page-break-before: always;
   }
 }
+
+/* iOS Safari zooms the page when a focused field's text is under 16px. Unlayered,
+   so it overrides the text-sm utilities on inputs; phones only. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

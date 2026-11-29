@@ -105,11 +105,11 @@ const AddUserForm = ({
           <motion.div
             {...overlayMotion}
             onClick={() => setShowForm(!showForm)}
-            className="fixed inset-0 w-screen h-screen bg-black/40 backdrop-blur-[2px] z-99"
+            className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-99"
           ></motion.div>
           <motion.div
             {...modalMotion}
-            className="flex flex-col gap-4 bg-white shadow-2xl p-8 h-[90vh] md:h-auto max-h-[95vh] overflow-y-auto rounded-[20px] fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-100 w-[90%] max-w-[500px] border border-gray-100"
+            className="flex flex-col gap-4 bg-white shadow-2xl p-5 md:p-8 max-h-[90dvh] overflow-y-auto rounded-[20px] fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-100 w-[90%] max-w-[500px] border border-gray-100"
           >
             <div className="flex justify-between items-center mb-2">
               <h2 className="text-xl font-extrabold text-[#2B3674] tracking-tight">

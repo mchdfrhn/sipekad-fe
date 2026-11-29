@@ -74,18 +74,33 @@ const Watermark = () => {
     return SIDEBAR_ROUTES.test(pathname) ? null : <VARIANTS.subtle />;
   }
   const Variant = VARIANTS[WATERMARK_STYLE];
+  // On phones the floating badge would cover content and the bottom-right buttons on
+  // the admin/student pages, so there the credit moves into the navigation sheet.
+  if (SIDEBAR_ROUTES.test(pathname)) {
+    return (
+      <span className="hidden md:contents">
+        <Variant />
+      </span>
+    );
+  }
   return <Variant />;
 };
 
-/** Credit line for the bottom of the admin/student sidebars (only in `sidebar` style). */
-export const SidebarWatermark = () =>
-  WATERMARK_STYLE === "sidebar" ? (
+/** Credit line for the bottom of the admin/student sidebars. */
+export const SidebarWatermark = () => {
+  if (WATERMARK_STYLE === "none") return null;
+  return (
     <a
       {...linkProps}
-      className="block text-center text-[11px] font-medium text-gray-400 hover:text-[#4318FF] transition-colors pt-1"
+      // Other styles float on desktop and only show here on phones (see Watermark).
+      className={cn(
+        "block text-center text-[11px] font-medium text-gray-400 hover:text-[#4318FF] transition-colors pt-1",
+        WATERMARK_STYLE !== "sidebar" && "md:hidden",
+      )}
     >
       <Label />
     </a>
-  ) : null;
+  );
+};
 
 export default Watermark;

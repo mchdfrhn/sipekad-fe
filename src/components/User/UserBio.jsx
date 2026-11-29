@@ -97,7 +97,7 @@ const UserBio = () => {
               <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">Email</p>
               <div className="flex items-center gap-2 text-sm font-semibold text-[#2B3674]">
                 <Mail className="h-4 w-4 text-gray-400 shrink-0" />
-                {user.email || "-"}
+                <span className="break-all min-w-0">{user.email || "-"}</span>
               </div>
             </div>
 

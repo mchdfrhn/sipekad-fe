@@ -230,7 +230,7 @@ const EmailManager = () => {
     <div className="space-y-6 animate-in fade-in duration-500 font-jakarta">
       <PageHeader icon={Mail} title="Manajer Email" description="Kelola koneksi SMTP, konfigurasi, dan kirim pesan email"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button 
               variant="outline" 
               onClick={() => { fetchStatus(); fetchLogs(); }} 

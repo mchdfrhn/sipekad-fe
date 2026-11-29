@@ -23,11 +23,11 @@ import {
   markAsRead,
 } from "../../utils/api/dashboardValue";
 import { useUser } from "../../utils/hooks/userContext";
+import { cn } from "@/lib/utils";
 import {
   Search,
   Bell,
   Menu,
-  Info,
   User,
   Settings,
   HelpCircle,
@@ -43,11 +43,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { motion as Motion, AnimatePresence } from "motion/react";
 import { useState, useEffect, useRef } from "react";
-import Alert from "../ui/Alert";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import { AdminChatAssistant } from "../assistant-ui/AdminChatAssistant";
 import { logout } from "../../utils/api/auth";
 
@@ -65,6 +71,9 @@ const LayoutAdmin = () => {
   // Local state for search input to ensure smooth typing
   const [searchValue, setSearchValue] = useState(searchParams.get("q") || "");
   const debounceTimer = useRef(null);
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  // Only these pages read the `q` param, so the mobile search toggle is shown only there.
+  const isSearchable = /^\/admin\/(pengajuan|user)\/?$/.test(pathname);
 
   // Check if current page is Dashboard (exact match for /admin or /admin/)
   const isDashboard = pathname === "/admin" || pathname === "/admin/";
@@ -146,14 +155,16 @@ const LayoutAdmin = () => {
         setNotifications((prev) =>
           prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n)),
         );
-      } catch (err) {
+      } catch {
         // silent — UI still navigates
       }
     }
     navigate(`/admin/pengajuan/${notif.id}`);
   };
 
-  const logoutHandler = async () => {
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const confirmLogout = async () => {
     const token = localStorage.getItem("tokenKey");
     localStorage.removeItem("tokenKey");
     localStorage.removeItem("user");
@@ -186,7 +197,7 @@ const LayoutAdmin = () => {
   }
 
   return (
-    <div className="flex h-screen w-full bg-[#F4F7FE] overflow-hidden">
+    <div className="flex h-dvh w-full bg-[#F4F7FE] overflow-hidden">
       {/* Sidebar - Fixed on Desktop */}
       <div className="hidden md:block w-[280px] shrink-0 bg-white h-full relative z-20">
         <SidebarAdmin />
@@ -198,12 +209,30 @@ const LayoutAdmin = () => {
         className="group/layout flex flex-col flex-1 h-full overflow-y-auto no-scrollbar relative"
       >
         {/* Sticky Header */}
-        <header className="sticky top-0 z-30 px-6 py-4 bg-[#F4F7FE]/85 backdrop-blur-md">
+        <header className="sticky top-0 z-30 px-3 py-3 md:px-6 md:py-4 bg-[#F4F7FE]/85 backdrop-blur-md">
           <div
-            className={`flex items-center justify-between gap-4 bg-white rounded-full pl-6 pr-2.5 py-2.5 transition-shadow duration-300 ${
+            className={`flex items-center justify-between gap-2 md:gap-4 bg-white rounded-full pl-1.5 md:pl-6 pr-1.5 md:pr-2.5 py-1.5 md:py-2.5 transition-shadow duration-300 ${
               scrolled ? "shadow-[0_8px_30px_rgba(67,24,255,0.08)]" : "shadow-sm"
             }`}
           >
+          {/* Mobile Sidebar Toggle */}
+          <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0 md:hidden rounded-full hover:bg-gray-100 h-10 w-10"
+              >
+                <Menu className="h-5 w-5 text-gray-500" />
+                <span className="sr-only">Buka menu navigasi</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 border-r-0 w-[85vw] max-w-[300px]">
+              <SheetTitle className="sr-only">Menu navigasi</SheetTitle>
+              <SheetDescription className="sr-only">Daftar halaman aplikasi</SheetDescription>
+              <SidebarAdmin onClose={() => setIsSheetOpen(false)} />
+            </SheetContent>
+          </Sheet>
           <Motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -243,7 +272,7 @@ const LayoutAdmin = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5 }}
-            className="flex items-center gap-3 shrink-0"
+            className="flex items-center gap-0.5 md:gap-3 shrink-0"
           >
             {/* Header Actions Portal Target */}
             <div id="header-actions" className="flex items-center gap-2"></div>
@@ -270,22 +299,23 @@ const LayoutAdmin = () => {
               </div>
             )}
 
-            {/* Mobile Sidebar Toggle */}
-            <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 md:hidden rounded-full hover:bg-gray-100"
-                >
-                  <Menu className="h-5 w-5 text-gray-500" />
-                  <span className="sr-only">Toggle navigation menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="p-0 border-r-0">
-                <SidebarAdmin onClose={() => setIsSheetOpen(false)} />
-              </SheetContent>
-            </Sheet>
+            {/* Mobile search toggle */}
+            {isSearchable && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowMobileSearch((v) => !v)}
+                aria-label={showMobileSearch ? "Tutup pencarian" : "Cari"}
+                aria-expanded={showMobileSearch}
+                className={cn(
+                  "md:hidden h-10 w-10 rounded-full text-gray-400 hover:text-[#4318FF]",
+                  (showMobileSearch || searchValue) && "text-[#4318FF] bg-indigo-50",
+                )}
+              >
+                <Search className="h-5 w-5" />
+              </Button>
+            )}
+
 
             {/* Notification Bell with Dropdown */}
             <DropdownMenu>
@@ -293,7 +323,8 @@ const LayoutAdmin = () => {
                 <Motion.button
                   whileHover={{ rotate: 15 }}
                   whileTap={{ scale: 0.9 }}
-                  className="relative p-2 rounded-full text-gray-400 hover:text-[#4318FF] transition-colors"
+                  aria-label="Notifikasi"
+                  className="relative h-10 w-10 flex items-center justify-center rounded-full text-gray-400 hover:text-[#4318FF] transition-colors"
                 >
                   <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
@@ -306,7 +337,7 @@ const LayoutAdmin = () => {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="w-[350px] rounded-2xl shadow-xl border-none bg-white p-0 overflow-hidden z-[9999]"
+                className="w-[calc(100vw-1.5rem)] max-w-[350px] rounded-2xl shadow-xl border-none bg-white p-0 overflow-hidden z-[9999]"
               >
                 <div className="bg-[#4318FF] px-6 py-4 flex items-center justify-between">
                   <h3 className="text-white font-bold text-lg">Notifikasi</h3>
@@ -316,7 +347,7 @@ const LayoutAdmin = () => {
                     </span>
                   )}
                 </div>
-                <div className="max-h-[400px] overflow-y-auto no-scrollbar py-2">
+                <div className="max-h-[min(400px,60dvh)] overflow-y-auto no-scrollbar py-2">
                   {notifications.length > 0 ? (
                     notifications.map((notif, idx) => (
                       <DropdownMenuItem
@@ -365,14 +396,6 @@ const LayoutAdmin = () => {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Info Icon */}
-            <Motion.button
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              className="p-2 rounded-full text-gray-400 hover:text-[#4318FF] transition-colors"
-            >
-              <Info className="h-5 w-5" />
-            </Motion.button>
 
             {/* Profile Pill */}
             <DropdownMenu>
@@ -380,7 +403,7 @@ const LayoutAdmin = () => {
               <Motion.div
                 whileHover={{ scale: 1.02, backgroundColor: "#F9FAFB" }}
                 whileTap={{ scale: 0.98 }}
-                className="flex items-center gap-3 cursor-pointer p-1 pr-4 rounded-full transition-colors"
+                className="flex items-center gap-3 cursor-pointer p-1 md:pr-4 rounded-full transition-colors"
               >
                 <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
                   <AvatarImage
@@ -435,7 +458,7 @@ const LayoutAdmin = () => {
                   <DropdownMenuSeparator className="my-1 bg-gray-100" />
                   <DropdownMenuItem
                     className="cursor-pointer text-red-500 hover:text-white hover:bg-red-500 focus:bg-red-500 focus:text-white font-bold transition-all rounded-xl px-4 py-2.5"
-                    onClick={logoutHandler}
+                    onClick={() => setShowLogoutConfirm(true)}
                   >
                     <LogOut className="mr-3 h-4 w-4" />
                     <span>Keluar</span>
@@ -445,6 +468,32 @@ const LayoutAdmin = () => {
             </DropdownMenu>
           </Motion.div>
           </div>
+          {/* Mobile search row */}
+          {isSearchable && (showMobileSearch || searchValue) && (
+            <div className="md:hidden mt-2 relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#2B3674]" />
+              <input
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                placeholder="Cari..."
+                value={searchValue}
+                onChange={handleSearchChange}
+                autoFocus={showMobileSearch && !searchValue}
+                className="w-full h-11 pl-11 pr-11 rounded-full bg-white shadow-sm outline-none text-base text-[#2B3674] placeholder-gray-400 font-medium focus:ring-2 focus:ring-[#4318FF]/20"
+              />
+              {searchValue && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-gray-100"
+                >
+                  <X className="h-4 w-4 text-gray-400" />
+                </button>
+              )}
+            </div>
+          )}
         </header>
 
         {/* Scrollable Content */}
@@ -472,6 +521,15 @@ const LayoutAdmin = () => {
         {/* Admin Chat Assistant Widget */}
         <AdminChatAssistant />
       </div>
+      <ConfirmDialog
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={confirmLogout}
+        variant="danger"
+        title="Konfirmasi Keluar"
+        description="Apakah Anda yakin ingin keluar?"
+        confirmText="Keluar"
+      />
     </div>
   );
 };

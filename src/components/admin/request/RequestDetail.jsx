@@ -560,11 +560,11 @@ const RequestDetail = () => {
       {displayIframe && (
         <div
           onClick={() => setDisplayIframe(false)}
-          className="fixed inset-0 w-screen h-screen z-50 bg-[#2B3674]/80 backdrop-blur-sm flex justify-center items-center p-4"
+          className="fixed inset-0 z-50 bg-[#2B3674]/80 backdrop-blur-sm flex justify-center items-center p-3 md:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-5xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+            className="w-full max-w-5xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col h-[85dvh] md:h-auto md:max-h-[90vh]"
           >
             <div className="p-4 border-b flex justify-between items-center bg-white z-10">
               <div className="flex items-center gap-3">
@@ -587,10 +587,10 @@ const RequestDetail = () => {
                 Tutup
               </Button>
             </div>
-            <div className="flex-1 bg-gray-100 p-0 relative h-full">
+            <div className="flex-1 min-h-0 bg-gray-100 p-0 relative">
               <IframeRequest
                 url={previewUrl}
-                className="w-full h-full min-h-[500px] border-0 rounded-none shadow-none"
+                className="w-full h-full md:min-h-[500px] border-0 rounded-none shadow-none"
               />
             </div>
           </div>

@@ -22,7 +22,7 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-8 right-8 z-200 flex flex-col-reverse gap-2 pointer-events-none">
+      <div className="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-auto sm:bottom-8 sm:right-8 z-200 flex flex-col sm:flex-col-reverse gap-2 pointer-events-none">
         <AnimatePresence>
           {toasts.map((toast) => (
             <div key={toast.id} className="pointer-events-auto">
