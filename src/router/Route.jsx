@@ -60,6 +60,7 @@ const Backup = lazyWithRetry(() => import("../pages/admin/Backup"));
 const WhatsAppManager = lazyWithRetry(() => import("../pages/admin/WhatsAppManager"));
 const EmailManager = lazyWithRetry(() => import("../pages/admin/EmailManager"));
 const RequestAccess = lazyWithRetry(() => import("../pages/admin/RequestAccess"));
+const TranscriptGenerator = lazyWithRetry(() => import("../pages/admin/TranscriptGenerator"));
 
 // Lazy — Request
 const SuratKeterangan = lazyWithRetry(() => import("../components/Request/SuratKeterangan"));
@@ -351,6 +352,10 @@ const Router = createBrowserRouter([
               {
                 path: "akses-pengajuan",
                 element: w(RequestAccess),
+              },
+              {
+                path: "transkrip",
+                element: w(TranscriptGenerator),
               },
             ],
           },

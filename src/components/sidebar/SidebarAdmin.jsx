@@ -10,7 +10,8 @@ import {
   Mail, 
   ChevronDown,
   CalendarDays,
-  ShieldCheck
+  ShieldCheck,
+  FileText
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { SidebarWatermark } from "@/components/ui/Watermark";
 const links = [
   { path: "/admin", name: "Dashboard", icon: LayoutDashboard, exact: true },
   { path: "/admin/pengajuan", name: "Pengajuan", icon: Send },
+  { path: "/admin/transkrip", name: "Transkrip Generator", icon: FileText, noFill: true },
   { path: "/admin/acara", name: "Jadwal Seminar & Sidang", icon: CalendarDays, noFill: true },
   { path: "/admin/user", name: "Manajemen Pengguna", icon: User },
   { path: "/admin/akses-pengajuan", name: "Akses Pengajuan", icon: ShieldCheck, noFill: true },
