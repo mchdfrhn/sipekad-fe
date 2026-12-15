@@ -73,6 +73,28 @@ const TranscriptGenerator = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Cari mahasiswa (NIM sebagian atau nama) dan tampilkan daftar hasilnya. */
+  const runSearch = async (q, { fromSubmit = false } = {}) => {
+    const seq = ++searchSeq.current;
+    setSearching(true);
+    const res = await searchTranscriptStudents(q);
+    if (seq !== searchSeq.current) return null;
+    setSearching(false);
+    if (res.status !== "success") {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      setError(res.message);
+      return null;
+    }
+    setError("");
+    setSuggestions(res.data);
+    setShowSuggestions(true);
+    if (fromSubmit && res.data.length === 0) {
+      setError(`Tidak ada mahasiswa dengan NIM atau nama "${q}".`);
+    }
+    return res.data;
+  };
+
   const onQueryChange = (value) => {
     setQuery(value);
     clearTimeout(debounceRef.current);
@@ -82,33 +104,25 @@ const TranscriptGenerator = () => {
       setShowSuggestions(false);
       return;
     }
-    debounceRef.current = setTimeout(async () => {
-      const seq = ++searchSeq.current;
-      setSearching(true);
-      const res = await searchTranscriptStudents(q);
-      if (seq !== searchSeq.current) return;
-      setSearching(false);
-      if (res.status === "success") {
-        setSuggestions(res.data);
-        setShowSuggestions(true);
-      } else {
-        setSuggestions([]);
-        setShowSuggestions(false);
-      }
-    }, 400);
+    debounceRef.current = setTimeout(() => runSearch(q), 400);
   };
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
+    clearTimeout(debounceRef.current);
     const q = query.trim();
     if (NIM_PATTERN.test(q)) {
-      clearTimeout(debounceRef.current);
       loadTranscript(q);
-    } else if (suggestions.length === 1) {
-      setQuery(suggestions[0].nim);
-      loadTranscript(suggestions[0].nim);
-    } else {
-      setError("Masukkan NIM lengkap (8-15 digit) atau pilih mahasiswa dari daftar.");
+      return;
+    }
+    if (q.length < 3) {
+      setError("Ketik minimal 3 huruf nama atau NIM lengkap (8-15 digit).");
+      return;
+    }
+    const results = await runSearch(q, { fromSubmit: true });
+    if (results?.length === 1) {
+      setQuery(results[0].nim);
+      loadTranscript(results[0].nim);
     }
   };
 
@@ -144,7 +158,7 @@ const TranscriptGenerator = () => {
       <PageHeader
         icon={FileText}
         title="Transkrip Generator"
-        description="Cari mahasiswa berdasarkan NIM, periksa data nilai dari portal akademik, lalu unduh transkrip PDF."
+        description="Cari mahasiswa berdasarkan NIM atau nama, periksa data nilai dari portal akademik, lalu unduh transkrip PDF."
       />
 
       <Card>
@@ -157,7 +171,7 @@ const TranscriptGenerator = () => {
                 onChange={(e) => onQueryChange(e.target.value)}
                 onFocus={() => suggestions.length && setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                placeholder="Ketik NIM atau nama mahasiswa"
+                placeholder="Ketik NIM atau nama mahasiswa, lalu Enter"
                 className="pl-9"
                 aria-label="NIM atau nama mahasiswa"
                 autoComplete="off"
@@ -165,6 +179,11 @@ const TranscriptGenerator = () => {
               {searching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-gray-400" />}
               {showSuggestions && (
                 <div className="absolute z-20 mt-1 w-full max-h-72 overflow-auto rounded-xl border border-gray-100 bg-white shadow-lg">
+                  {suggestions.length > 0 && (
+                    <p className="px-4 py-2 text-xs text-[#718096] border-b border-gray-50">
+                      {suggestions.length >= 50 ? "50 hasil pertama, perjelas kata kunci" : `${suggestions.length} mahasiswa ditemukan`}
+                    </p>
+                  )}
                   {suggestions.length === 0 ? (
                     <p className="px-4 py-3 text-sm text-gray-500">Tidak ada mahasiswa yang cocok.</p>
                   ) : (
@@ -189,9 +208,9 @@ const TranscriptGenerator = () => {
                 </div>
               )}
             </div>
-            <Button type="submit" disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Search className="h-4 w-4 mr-2" />}
-              Tampilkan
+            <Button type="submit" disabled={loading || searching}>
+              {loading || searching ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Search className="h-4 w-4 mr-2" />}
+              Cari
             </Button>
           </form>
           {error && (
