@@ -43,6 +43,7 @@ import { STATUS_LABEL_ADMIN } from "../../../utils/constant";
 import BASE_URL from "../../../utils/api";
 import { getSignedUrl } from "../../../utils/api/storage";
 import RequirementChecklist from "../../event/RequirementChecklist";
+import TranscriptAttachButton from "./TranscriptAttachButton";
 import EventAdminPanel from "../../event/EventAdminPanel";
 import PageHeader from "@/components/ui/PageHeader";
 
@@ -392,6 +393,7 @@ const RequestDetail = () => {
           <ActionPanel
             status={requestDetail?.status}
             requestType={requestDetail?.type}
+            nim={requestDetail?.nim}
             needsStatementLetter={requestDetail?.needs_statement_letter}
             message={message}
             setMessage={setMessage}
@@ -620,6 +622,7 @@ const RequestDetail = () => {
 const ActionPanel = ({
   status,
   requestType,
+  nim,
   needsStatementLetter,
   message,
   setMessage,
@@ -819,6 +822,8 @@ const ActionPanel = ({
                 className="rounded-2xl bg-[#F4F7FE] border-0 focus:ring-2 focus:ring-[#4318FF]/20 resize-none min-h-[120px]"
               />
             </div>
+
+            {requestType === "Transkrip Nilai" && <TranscriptAttachButton nim={nim} setFile={setFile} />}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-1">
