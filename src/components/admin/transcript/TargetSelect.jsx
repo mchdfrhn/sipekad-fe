@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { ROMAN } from "./semester";
 
-/** Pilihan mata kuliah tujuan konversi, dikelompokkan per semester. children = opsi tambahan di atas. */
+/** Pilihan mata kuliah tujuan konversi per semester. Nama di depan supaya bisa dicari dengan mengetik. children = opsi tambahan di atas. */
 const TargetSelect = ({ tujuan, value, onChange, disabled, label, id, className, children }) => (
   <select
     id={id}
@@ -22,7 +22,7 @@ const TargetSelect = ({ tujuan, value, onChange, disabled, label, id, className,
           <optgroup key={semester} label={`Semester ${semester}`}>
             {slots.map((s) => (
               <option key={s.kode} value={s.kode}>
-                {s.kode} {s.nama} ({s.sks} sks){s.terisi ? " - sudah ada nilai" : ""}
+                {s.nama} ({s.kode}, {s.sks} sks){s.terisi ? " - sudah ada nilai" : ""}
               </option>
             ))}
           </optgroup>
