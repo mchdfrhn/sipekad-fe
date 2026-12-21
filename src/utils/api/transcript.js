@@ -86,14 +86,15 @@ export const getCourseConversions = async (kurikulum) => {
  * Simpan konversi mata kuliah portal ke mata kuliah kurikulum.
  * @param {{ kurikulum: string, sumberKode: string, sumberNama: string }} source
  * @param {string|null|undefined} kode kode tujuan; null = di luar kurikulum; undefined = hapus konversi
+ * @param {string|null} [kodeAlternatif] tujuan cadangan bila tujuan utama sudah punya nilai
  */
-export const saveCourseConversion = async (source, kode) => {
+export const saveCourseConversion = async (source, kode, kodeAlternatif = null) => {
   const url = `${BASE_URL}/transcripts/mappings`;
   try {
     const res =
       kode === undefined
         ? await axios.delete(url, { data: source, headers: getHeaders() })
-        : await axios.put(url, { ...source, kode }, { headers: getHeaders() });
+        : await axios.put(url, { ...source, kode, kodeAlternatif }, { headers: getHeaders() });
     return res.data;
   } catch (err) {
     return handleApiError(err);
