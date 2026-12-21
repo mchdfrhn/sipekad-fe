@@ -54,7 +54,8 @@ export const getTranscript = async (nim, { refresh = false, kurikulum } = {}) =>
 /**
  * Buat PDF transkrip. Mengembalikan { status: "success", blob, filename } atau { status: "fail", message }.
  * @param {string} nim
- * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string }} [options]
+ * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string, pratinjau?: boolean }} [options]
+ *   pratinjau = tidak dicatat di riwayat dan tidak diarsipkan
  */
 export const generateTranscriptPdf = async (nim, options = {}) => {
   try {
@@ -62,6 +63,7 @@ export const generateTranscriptPdf = async (nim, options = {}) => {
     if (options.tanggalCetak) body.tanggalCetak = options.tanggalCetak;
     if (options.nomor?.trim()) body.nomor = options.nomor.trim();
     if (options.kurikulum) body.kurikulum = options.kurikulum;
+    if (options.pratinjau) body.pratinjau = true;
     const res = await axios.post(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}/pdf`, body, {
       headers: getHeaders(),
       responseType: "blob",

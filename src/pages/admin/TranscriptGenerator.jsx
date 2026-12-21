@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { format } from "date-fns";
-import { FileText, RefreshCw, Download, AlertTriangle, Info, Loader2, History, ArrowRightLeft } from "lucide-react";
+import { FileText, RefreshCw, Eye, AlertTriangle, Info, History, ArrowRightLeft } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Loading";
 import DatePicker from "@/components/ui/DatePicker";
-import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import CurriculumNotice from "@/components/admin/transcript/CurriculumNotice";
 import CurriculumNotes from "@/components/admin/transcript/CurriculumNotes";
 import CurriculumPreview from "@/components/admin/transcript/CurriculumPreview";
 import CurriculumToggle from "@/components/admin/transcript/CurriculumToggle";
+import PdfPreviewDialog from "@/components/admin/transcript/PdfPreviewDialog";
 import StudentSearch, { NIM_PATTERN } from "@/components/admin/transcript/StudentSearch";
 import { fmt2 } from "@/components/admin/transcript/format";
 import { useToast } from "@/utils/hooks/useToast";
@@ -48,7 +48,7 @@ const TranscriptGenerator = () => {
   const [downloading, setDownloading] = useState(false);
   const [tab, setTab] = useState("siakad");
   const [converting, setConverting] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [logs, setLogs] = useState([]);
   const loadSeq = useRef(0);
 
@@ -95,7 +95,7 @@ const TranscriptGenerator = () => {
     setLoading(false);
     setError("");
     setTranscript(null);
-    setConfirmOpen(false);
+    setPreviewOpen(false);
   }, [openNim, loadTranscript]);
 
   const openStudent = (nim) => (nim === openNim ? loadTranscript(nim) : setSearchParams({ nim }));
@@ -116,17 +116,15 @@ const TranscriptGenerator = () => {
   );
   const flaggedCodes = useMemo(() => new Set(dataWarnings.filter((w) => w.kode).map((w) => w.kode)), [dataWarnings]);
 
+  const pdfOptions = { tanggalCetak, nomor, kurikulum: transcript?.kurikulum?.dipakai };
+
   const download = async () => {
-    setConfirmOpen(false);
     setDownloading(true);
-    const res = await generateTranscriptPdf(transcript.mahasiswa.nim, {
-      tanggalCetak,
-      nomor,
-      kurikulum: transcript.kurikulum?.dipakai,
-    });
+    const res = await generateTranscriptPdf(transcript.mahasiswa.nim, pdfOptions);
     setDownloading(false);
     if (res.status === "success") {
       saveBlob(res.blob, res.filename);
+      setPreviewOpen(false);
       showToast("PDF transkrip berhasil dibuat", "success");
       loadLogs();
     } else {
@@ -394,11 +392,11 @@ const TranscriptGenerator = () => {
                 </div>
                 <Button
                   className="w-full"
-                  disabled={downloading || loading || converting || transcript.mataKuliah.length === 0}
-                  onClick={() => (unmappedCount + otherWarnings > 0 ? setConfirmOpen(true) : download())}
+                  disabled={loading || converting || transcript.mataKuliah.length === 0}
+                  onClick={() => setPreviewOpen(true)}
                 >
-                  {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  {downloading ? "Membuat PDF..." : kurikulum?.dipetakan ? `Buat PDF kurikulum ${kurikulum.dipakai}` : "Buat PDF"}
+                  <Eye className="h-4 w-4" />
+                  {kurikulum?.dipetakan ? `Pratinjau PDF kurikulum ${kurikulum.dipakai}` : "Pratinjau PDF"}
                 </Button>
               </CardContent>
             </Card>
@@ -449,20 +447,20 @@ const TranscriptGenerator = () => {
       </Card>
       )}
 
-      <ConfirmDialog
-        isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={download}
-        title="Tetap buat PDF?"
-        description={[
-          unmappedCount > 0 && `${unmappedCount} mata kuliah belum punya tujuan konversi dan akan dicetak di bagian terpisah.`,
-          otherWarnings > 0 && `Ada ${otherWarnings} peringatan data yang sebaiknya diperiksa dulu.`,
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        confirmText="Ya, buat PDF"
-        variant="primary"
-      />
+      {transcript && (
+        <PdfPreviewDialog
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          mahasiswa={m}
+          options={pdfOptions}
+          warnings={[
+            unmappedCount > 0 && `${unmappedCount} mata kuliah belum punya tujuan konversi dan dicetak di bagian terpisah.`,
+            otherWarnings > 0 && `Ada ${otherWarnings} peringatan data yang sebaiknya diperiksa dulu.`,
+          ].filter(Boolean)}
+          downloading={downloading}
+          onDownload={download}
+        />
+      )}
     </div>
   );
 };
