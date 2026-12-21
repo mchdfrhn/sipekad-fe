@@ -113,7 +113,12 @@ const TranscriptGenerator = () => {
     () => (transcript?.peringatan || []).filter((w) => !MAPPING_CODES.has(w.code)),
     [transcript],
   );
-  const flaggedCodes = useMemo(() => new Set(dataWarnings.filter((w) => w.kode).map((w) => w.kode)), [dataWarnings]);
+  // Yang bisa ditindaklanjuti; sisanya hanya catatan tentang data yang sudah dirapikan otomatis
+  const perluDicek = dataWarnings.filter((w) => w.level === "warning").length;
+  const flaggedCodes = useMemo(
+    () => new Set(dataWarnings.filter((w) => w.kode && w.level === "warning").map((w) => w.kode)),
+    [dataWarnings],
+  );
 
   const pdfOptions = { tanggalCetak, nomor, kurikulum: transcript?.kurikulum?.dipakai };
 
@@ -313,13 +318,17 @@ const TranscriptGenerator = () => {
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base font-bold text-[#2B3674]">
-                    Peringatan data ({dataWarnings.length})
+                    {perluDicek > 0 ? `Peringatan data (${perluDicek})` : "Catatan data"}
                   </CardTitle>
-                  <CardDescription>Periksa dan perbaiki di portal bila perlu, lalu muat ulang.</CardDescription>
+                  <CardDescription>
+                    {perluDicek > 0
+                      ? "Periksa dan perbaiki di portal bila perlu, lalu muat ulang."
+                      : "Sudah disesuaikan otomatis, tidak ada yang perlu diperbaiki."}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-2 text-sm">
-                    {dataWarnings.map((w, i) => (
+                    {[...dataWarnings].sort((a, b) => (b.level === "warning") - (a.level === "warning")).map((w, i) => (
                       <li key={i} className="flex gap-2">
                         {w.level === "warning" ? (
                           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
