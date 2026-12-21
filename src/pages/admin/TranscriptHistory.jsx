@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
 import { History, Search, X } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,40 +9,30 @@ import ButtonPagination from "@/components/ui/ButtonPagination";
 import DatePicker from "@/components/ui/DatePicker";
 import TranscriptLogTable from "@/components/admin/transcript/TranscriptLogTable";
 import { getTranscriptLogs } from "@/utils/api/transcript";
+import useListParams from "@/utils/hooks/useListParams";
 
 const KURIKULUM = ["2018", "2022", "2024"];
 const PER_HALAMAN = 20;
 
 const TranscriptHistory = () => {
   // Filter disimpan di URL supaya tetap ada saat kembali dari halaman mahasiswa
-  const [params, setParams] = useSearchParams();
+  const { params, page, setFilter, goToPage, clearFilters } = useListParams();
   const q = params.get("cari") || "";
   const kurikulum = params.get("kurikulum") || "";
   const dari = params.get("dari") || "";
   const sampai = params.get("sampai") || "";
-  const page = Math.max(Number.parseInt(params.get("hal"), 10) || 1, 1);
   const [ketik, setKetik] = useState(q);
   const [hasil, setHasil] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const ubah = (key, value) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (key !== "hal") next.delete("hal");
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: key !== "hal" },
-    );
+  const listRef = useRef(null);
 
   useEffect(() => setKetik(q), [q]);
 
   useEffect(() => {
     if (ketik.trim() === q) return;
-    const t = setTimeout(() => ubah("cari", ketik.trim()), 400);
+    const t = setTimeout(() => setFilter("cari", ketik.trim()), 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ketik]);
@@ -56,11 +45,14 @@ const TranscriptHistory = () => {
       setLoading(false);
       if (res.status !== "success") return setError(res.message);
       setError("");
+      const totalPage = Math.ceil(res.total / PER_HALAMAN);
+      if (page > 1 && page > totalPage) return goToPage(totalPage, { replace: true });
       setHasil({ logs: res.data, total: res.total });
     });
     return () => {
       batal = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, q, kurikulum, dari, sampai]);
 
   const adaFilter = Boolean(q || kurikulum || dari || sampai);
@@ -93,7 +85,7 @@ const TranscriptHistory = () => {
             <select
               id="riwayat-kurikulum"
               value={kurikulum}
-              onChange={(e) => ubah("kurikulum", e.target.value)}
+              onChange={(e) => setFilter("kurikulum", e.target.value)}
               className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-[#2B3674] outline-none focus:ring-2 focus:ring-[#4318FF]"
             >
               <option value="">Semua</option>
@@ -106,11 +98,11 @@ const TranscriptHistory = () => {
           </div>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-[#2B3674]">Dibuat dari</p>
-            <DatePicker clearable value={dari} onChange={(v) => ubah("dari", v)} />
+            <DatePicker clearable value={dari} onChange={(v) => setFilter("dari", v)} />
           </div>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-[#2B3674]">Sampai</p>
-            <DatePicker clearable value={sampai} onChange={(v) => ubah("sampai", v)} />
+            <DatePicker clearable value={sampai} onChange={(v) => setFilter("sampai", v)} />
           </div>
           <Button
             variant="outline"
@@ -118,7 +110,7 @@ const TranscriptHistory = () => {
             disabled={!adaFilter && !ketik}
             onClick={() => {
               setKetik("");
-              setParams({}, { replace: true });
+              clearFilters();
             }}
           >
             <X className="h-4 w-4" />
@@ -133,7 +125,7 @@ const TranscriptHistory = () => {
         </p>
       )}
 
-      <Card className="overflow-hidden">
+      <Card ref={listRef} className="scroll-mt-24 overflow-hidden">
         <CardContent className="p-0" aria-busy={loading}>
           {!hasil ? (
             !error && (
@@ -144,25 +136,26 @@ const TranscriptHistory = () => {
               </div>
             )
           ) : (
-            <div className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
-              <p role="status" className="px-4 py-3 text-sm font-semibold text-[#2B3674]">
-                {hasil.total} transkrip
-              </p>
-              {hasil.logs.length > 0 ? (
-                <TranscriptLogTable logs={hasil.logs} />
-              ) : (
-                <p className="px-4 pb-6 text-sm text-[#5A6785]">
-                  {adaFilter ? "Tidak ada transkrip yang cocok dengan filter ini." : "Belum ada transkrip yang dibuat."}
-                </p>
-              )}
-              <div className="px-4 pb-4">
-                <ButtonPagination
-                  page={page}
-                  totalPage={Math.ceil(hasil.total / PER_HALAMAN)}
-                  handlePageChange={(p) => ubah("hal", p > 1 ? String(p) : "")}
-                />
+            <>
+              <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
+                {hasil.logs.length > 0 ? (
+                  <TranscriptLogTable logs={hasil.logs} />
+                ) : (
+                  <p role="status" className="p-6 text-sm text-[#5A6785]">
+                    {adaFilter ? "Tidak ada transkrip yang cocok dengan filter ini." : "Belum ada transkrip yang dibuat."}
+                  </p>
+                )}
               </div>
-            </div>
+              <ButtonPagination
+                page={page}
+                limit={PER_HALAMAN}
+                totalData={hasil.total}
+                itemLabel="transkrip"
+                loading={loading}
+                onPageChange={goToPage}
+                scrollTargetRef={listRef}
+              />
+            </>
           )}
         </CardContent>
       </Card>

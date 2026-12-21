@@ -97,33 +97,12 @@ export const formatDateRelative = (date) => {
  * @param {number} totalPages - The total number of pages
  * @returns {Array<number|string>}
  */
+// Selalu paling banyak 7 slot, supaya posisi tombol tidak bergeser saat berpindah halaman
 export const generatePaginationPages = (currentPage, totalPages) => {
-  const delta = 1; // Number of pages to show around current page
-  const range = [];
-  const rangeWithDots = [];
-  let l;
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-  for (let i = 1; i <= totalPages; i++) {
-    if (
-      i === 1 ||
-      i === totalPages ||
-      (i >= currentPage - delta && i <= currentPage + delta)
-    ) {
-      range.push(i);
-    }
-  }
-
-  for (let i of range) {
-    if (l) {
-      if (i - l === 2) {
-        rangeWithDots.push(l + 1);
-      } else if (i - l !== 1) {
-        rangeWithDots.push("..");
-      }
-    }
-    rangeWithDots.push(i);
-    l = i;
-  }
-
-  return rangeWithDots;
+  if (totalPages <= 7) return range(1, totalPages);
+  if (currentPage <= 4) return [...range(1, 5), "..", totalPages];
+  if (currentPage >= totalPages - 3) return [1, "..", ...range(totalPages - 4, totalPages)];
+  return [1, "..", ...range(currentPage - 1, currentPage + 1), "..", totalPages];
 };

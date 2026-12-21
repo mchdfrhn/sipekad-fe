@@ -1,6 +1,4 @@
 import {
-  ArrowLeft,
-  ArrowRight,
   Send,
   Eye,
   Filter,
@@ -10,13 +8,14 @@ import {
 } from "lucide-react";
 import { STATUS_LABEL_ADMIN, ACTIVE_STATUSES } from "../../../utils/constant";
 import { motion as Motion } from "motion/react";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAllRequestForAdmin } from "../../../utils/api/request";
-import { Link, useSearchParams } from "react-router";
-import { generatePaginationPages } from "@/utils/helpers";
-import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "react-router";
+import useListParams from "@/utils/hooks/useListParams";
+import { useToast } from "@/utils/hooks/useToast";
+import ButtonPagination from "@/components/ui/ButtonPagination";
 import { Button } from "@/components/ui/button";
-import { LoadingOverlay } from "@/components/ui/Loading";
+import { Skeleton, TableSkeleton } from "@/components/ui/Loading";
 import EmptyState from '../../ui/EmptyState';
 import {
   DropdownMenu,
@@ -27,67 +26,41 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import PageHeader from "@/components/ui/PageHeader";
 
+const LIMIT = 15;
+
 const RequestAdmin = () => {
-  const [requests, setRequests] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalPage, setTotalPage] = useState(1);
-  const limit = 15;
-  const [searchParams] = useSearchParams();
-  const searchTerm = searchParams.get("q") || "";
+  const { showToast } = useToast();
+  // Filter status juga bisa datang dari kartu di dashboard admin (?status=...)
+  const { params, page, listUrl, setFilter, goToPage } = useListParams();
+  const filterStatus = params.get("status") || "default";
+  const filterType = params.get("jenis") || "default";
+  const searchTerm = params.get("q") || "";
+  // null = belum pernah termuat. page ikut disimpan supaya nomor baris cocok dengan datanya
+  const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  // Read initial status filter from URL params (e.g. coming from dashboard card click)
-  const initialStatus = searchParams.get("status") || "default";
-
-  // Filter States
-  const [filterStatus, setFilterStatus] = useState(initialStatus);
-  const [filterType, setFilterType] = useState("default");
-
-  const getRequests = useCallback(
-    async (
-      p = 1,
-      status = filterStatus,
-      type = filterType,
-      search = searchTerm,
-    ) => {
-      setLoading(true);
-      const requests = await getAllRequestForAdmin(
-        p,
-        limit,
-        status,
-        type,
-        search,
-      );
-      if (requests.status === "success") {
-        setRequests(requests.data);
-        setPage(requests.page);
-        setTotalPage(requests.totalPage);
-      }
-      setLoading(false);
-    },
-    [filterStatus, filterType, searchTerm, limit],
-  );
-
-  const handlePageChange = async (p) => {
-    setPage(p);
-    await getRequests(p, filterStatus, filterType, searchTerm);
-  };
-
-  const handleStatusChange = async (status) => {
-    setFilterStatus(status);
-    setPage(1); // Reset to page 1 on filter change
-    await getRequests(1, status, filterType, searchTerm);
-  };
-
-  const handleTypeChange = async (type) => {
-    setFilterType(type);
-    setPage(1); // Reset to page 1 on filter change
-    await getRequests(1, filterStatus, type, searchTerm);
-  };
+  const listRef = useRef(null);
 
   useEffect(() => {
-    getRequests(1);
-  }, [getRequests]);
+    let batal = false;
+    setLoading(true);
+    getAllRequestForAdmin(page, LIMIT, filterStatus, filterType, searchTerm).then((result) => {
+      if (batal) return;
+      setLoading(false);
+      if (result.status !== "success") {
+        showToast(result.error?.message || "Gagal memuat pengajuan", "error");
+        return;
+      }
+      if (page > 1 && page > result.totalPage) {
+        goToPage(result.totalPage, { replace: true });
+        return;
+      }
+      setList({ requests: result.data, page: result.page, totalData: result.totalData });
+    });
+    return () => {
+      batal = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, filterStatus, filterType, searchTerm]);
 
   return (
     <div className="space-y-4">
@@ -97,102 +70,54 @@ const RequestAdmin = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="border-0 shadow-lg rounded-[20px] bg-white h-full flex flex-col relative overflow-hidden"
+        ref={listRef}
+        aria-busy={loading}
+        className="scroll-mt-24 border-0 shadow-lg rounded-[20px] bg-white overflow-hidden"
       >
-        <CardContent className="p-0 pb-6 flex-1 flex flex-col justify-between relative">
-          {loading && <LoadingOverlay />}
-          <TablePengajuan
-            requests={requests}
+        <TablePengajuan
+          requests={list?.requests}
+          page={list?.page}
+          limit={LIMIT}
+          loading={loading}
+          listUrl={listUrl}
+          dontDisplayUsername={false}
+          onStatusFilter={(status) => setFilter("status", status)}
+          onTypeFilter={(type) => setFilter("jenis", type)}
+          currentStatus={filterStatus}
+          currentType={filterType}
+        />
+        {list && (
+          <ButtonPagination
             page={page}
-            limit={limit}
-            dontDisplayUsername={false}
-            onStatusFilter={handleStatusChange}
-            onTypeFilter={handleTypeChange}
-            currentStatus={filterStatus}
-            currentType={filterType}
+            limit={LIMIT}
+            totalData={list.totalData}
+            itemLabel="pengajuan"
+            loading={loading}
+            onPageChange={goToPage}
+            scrollTargetRef={listRef}
           />
-
-          {/* Pagination - Fixed at bottom */}
-          {totalPage > 1 && (
-            <div className="flex justify-center items-center gap-2 mt-auto pt-6 border-t border-gray-50">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => handlePageChange(page - 1)}
-                disabled={page === 1}
-                className="rounded-xl hover:bg-gray-100 disabled:opacity-50"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-
-              {generatePaginationPages(page, totalPage).map(
-                (pageNumber, index) => {
-                  if (pageNumber === "..") {
-                    return (
-                      <span
-                        key={`dots-${index}`}
-                        className="px-2 text-gray-400 font-bold"
-                      >
-                        ..
-                      </span>
-                    );
-                  }
-                  return (
-                    <Button
-                      key={pageNumber}
-                      variant={page === pageNumber ? "default" : "ghost"}
-                      onClick={() => handlePageChange(pageNumber)}
-                      className={`h-8 w-8 rounded-xl p-0 text-xs font-bold ${
-                        page === pageNumber
-                          ? "bg-[#4318FF] text-white hover:bg-[#3311CC]"
-                          : "text-gray-500 hover:bg-gray-100"
-                      }`}
-                    >
-                      {pageNumber}
-                    </Button>
-                  );
-                },
-              )}
-
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => handlePageChange(page + 1)}
-                disabled={page === totalPage}
-                className="rounded-xl hover:bg-gray-100 disabled:opacity-50"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-        </CardContent>
+        )}
       </Motion.div>
     </div>
   );
 };
 
+// requests kosong (undefined) berarti data belum pernah termuat
 export const TablePengajuan = ({
   requests,
   page,
   limit,
+  loading,
+  listUrl,
   dontDisplayUsername,
   onStatusFilter,
   onTypeFilter,
   currentStatus,
   currentType,
 }) => {
-  const dataKey = [
-    "No",
-    "Nama Pemohon",
-    "Jenis Surat",
-    "Pesan",
-    "Tanggal",
-    "Status",
-    "Aksi",
-  ];
-
-  // Calculate empty rows needed to maintain height
-  const emptyRows = limit - requests.length;
+  const colCount = dontDisplayUsername ? 6 : 7;
+  const linkState = listUrl ? { backTo: listUrl } : undefined;
+  const dim = loading && requests ? "opacity-50" : "";
 
   const typeOptions = [
     { label: "Semua Jenis", value: "default" },
@@ -232,7 +157,7 @@ export const TablePengajuan = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="w-full overflow-x-auto mt-4 px-4 md:px-0"
+      className="w-full overflow-x-auto p-4 md:px-0 md:pb-0"
     >
       {/* Phones: cards instead of a table that would need sideways scrolling */}
       <div className="md:hidden space-y-3">
@@ -256,7 +181,9 @@ export const TablePengajuan = ({
             )}
           </div>
         )}
-        {requests.length === 0 ? (
+        {!requests ? (
+          loading && [...Array(5)].map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)
+        ) : requests.length === 0 ? (
           <EmptyState
             variant="search"
             title="Tidak ada pengajuan"
@@ -267,7 +194,8 @@ export const TablePengajuan = ({
             <Link
               key={value.id ?? index}
               to={`/admin/pengajuan/${value.id}`}
-              className="flex items-start gap-3 rounded-2xl border border-gray-100 bg-white p-3.5 active:bg-indigo-50/50 transition-colors"
+              state={linkState}
+              className={`flex items-start gap-3 rounded-2xl border border-gray-100 bg-white p-3.5 active:bg-indigo-50/50 transition ${dim}`}
             >
               {!dontDisplayUsername && (
                 <Avatar className="h-9 w-9 shrink-0 border border-indigo-100">
@@ -318,25 +246,29 @@ export const TablePengajuan = ({
               </th>
             )}
             <th className="px-3 md:px-6 py-3 text-left whitespace-nowrap">
-              <DropdownMenu>
-                <DropdownMenuTrigger className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-[#4318FF] focus:outline-none transition-colors cursor-pointer">
-                  Jenis Surat <Filter className="h-3 w-3" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="start"
-                  className="bg-white max-h-[300px] overflow-y-auto border-none shadow-xl"
-                >
-                  {typeOptions.map((option) => (
-                    <DropdownMenuItem
-                      key={option.value}
-                      onClick={() => onTypeFilter && onTypeFilter(option.value)}
-                      className={`cursor-pointer font-bold px-4 py-2 rounded-lg ${currentType === option.value ? "bg-indigo-50 text-[#4318FF]" : "text-[#2B3674] hover:bg-indigo-50 hover:text-[#4318FF]"}`}
-                    >
-                      {option.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {onTypeFilter ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-[#4318FF] focus:outline-none transition-colors cursor-pointer">
+                    Jenis Surat <Filter className="h-3 w-3" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="bg-white max-h-[300px] overflow-y-auto border-none shadow-xl"
+                  >
+                    {typeOptions.map((option) => (
+                      <DropdownMenuItem
+                        key={option.value}
+                        onClick={() => onTypeFilter(option.value)}
+                        className={`cursor-pointer font-bold px-4 py-2 rounded-lg ${currentType === option.value ? "bg-indigo-50 text-[#4318FF]" : "text-[#2B3674] hover:bg-indigo-50 hover:text-[#4318FF]"}`}
+                      >
+                        {option.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <span className="block text-xs font-bold text-gray-400 uppercase tracking-wider">Jenis Surat</span>
+              )}
             </th>
             <th className="hidden md:table-cell px-3 md:px-6 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
               Pesan
@@ -345,37 +277,41 @@ export const TablePengajuan = ({
               Tanggal
             </th>
             <th className="px-3 md:px-6 py-3 text-left whitespace-nowrap">
-              <DropdownMenu>
-                <DropdownMenuTrigger className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-[#4318FF] focus:outline-none transition-colors cursor-pointer">
-                  Status <Filter className="h-3 w-3" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="start"
-                  className="bg-white border-none shadow-xl"
-                >
-                  {statusOptions.map((option) => (
-                    <DropdownMenuItem
-                      key={option.value}
-                      onClick={() =>
-                        onStatusFilter && onStatusFilter(option.value)
-                      }
-                      className={`cursor-pointer font-bold px-4 py-2 rounded-lg ${currentStatus === option.value ? "bg-indigo-50 text-[#4318FF]" : "text-[#2B3674] hover:bg-indigo-50 hover:text-[#4318FF]"}`}
-                    >
-                      {option.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {onStatusFilter ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider hover:text-[#4318FF] focus:outline-none transition-colors cursor-pointer">
+                    Status <Filter className="h-3 w-3" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="bg-white border-none shadow-xl"
+                  >
+                    {statusOptions.map((option) => (
+                      <DropdownMenuItem
+                        key={option.value}
+                        onClick={() => onStatusFilter(option.value)}
+                        className={`cursor-pointer font-bold px-4 py-2 rounded-lg ${currentStatus === option.value ? "bg-indigo-50 text-[#4318FF]" : "text-[#2B3674] hover:bg-indigo-50 hover:text-[#4318FF]"}`}
+                      >
+                        {option.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <span className="block text-xs font-bold text-gray-400 uppercase tracking-wider">Status</span>
+              )}
             </th>
             <th className="px-3 md:px-6 py-3 text-center text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
               Aksi
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-50">
-          {requests.length === 0 ? (
+        <tbody className={`divide-y divide-gray-50 transition-opacity ${dim}`}>
+          {!requests ? (
+            loading && <TableSkeleton rows={limit} cols={colCount} />
+          ) : requests.length === 0 ? (
             <tr>
-              <td colSpan={dataKey.length}>
+              <td colSpan={colCount}>
                 <EmptyState
                   variant="search"
                   title="Tidak ada pengajuan"
@@ -415,6 +351,7 @@ export const TablePengajuan = ({
                         </Avatar>
                         <Link
                           to={`/admin/user/${value.user_id}`}
+                          state={linkState}
                           className="text-xs md:text-sm font-bold text-[#2B3674] hover:text-[#4318FF] transition-colors truncate max-w-[120px] md:max-w-none block"
                         >
                           {value.full_name}
@@ -476,7 +413,7 @@ export const TablePengajuan = ({
 
                   <td className="px-3 md:px-6 py-2.5">
                     <div className="flex justify-center">
-                      <Link to={`/admin/pengajuan/${value.id}`}>
+                      <Link to={`/admin/pengajuan/${value.id}`} state={linkState}>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -497,21 +434,6 @@ export const TablePengajuan = ({
                   </td>
                 </Motion.tr>
               ))}
-              {/* Render Empty Rows to maintain height */}
-              {emptyRows > 0 &&
-                [...Array(emptyRows)].map((_, i) => (
-                  <tr
-                    key={`empty-${i}`}
-                    className="border-b border-gray-50 last:border-0 h-[48px]"
-                  >
-                    <td
-                      colSpan={dataKey.length}
-                      className="px-3 md:px-6 py-2.5 whitespace-nowrap"
-                    >
-                      &nbsp;
-                    </td>
-                  </tr>
-                ))}
             </>
           )}
         </tbody>

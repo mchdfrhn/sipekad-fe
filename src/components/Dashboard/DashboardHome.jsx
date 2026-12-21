@@ -4,11 +4,10 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  ArrowLeft,
   ArrowRight,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getRequest } from "../../utils/api/request";
 import { getSummeryDataByUserId } from "../../utils/api/dashboardValue";
 import StatsCard from "../admin/StatsCard";
@@ -23,7 +22,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { generatePaginationPages } from "../../utils/helpers";
+import useListParams from "@/utils/hooks/useListParams";
+import ButtonPagination from "@/components/ui/ButtonPagination";
 import { motion as Motion } from "motion/react";
 import { useUser } from "../../utils/hooks/userContext";
 import OpenEventsBanner from "../event/OpenEventsBanner";
@@ -36,37 +36,49 @@ const getGreeting = () => {
   return "Selamat Malam";
 };
 
+const LIMIT = 10; // sama dengan limit di getRequest
+
 const DashboardHome = () => {
   const { showToast } = useToast();
   const { userData } = useUser();
-  const [historRequest, setHistoryRequest] = useState([]);
-  const [totalPage, setTotalPage] = useState(1);
-  const [page, setPage] = useState(1);
+  const { page, listUrl, goToPage } = useListParams();
+  // null = belum pernah termuat. page ikut disimpan supaya nomor baris cocok dengan datanya
+  const [list, setList] = useState(null);
+  const listRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState([]);
 
-  const fetchData = async (p) => {
-    setLoading(true);
-    const userId = userData?.id;
-    if (!userId) { setLoading(false); return; }
-    const result = await getRequest(userId, p);
-    if (result.status === "success") {
-      setHistoryRequest(result.data);
-      setPage(result.page);
-      setTotalPage(result.totalPage);
-      await getSummeryDataByUserId(setSummary, userId);
-    } else {
-      showToast(result.message || "Gagal mengambil data", "error");
-    }
-    setLoading(false);
-  };
-
-  const changePageHandler = (p) => fetchData(p);
+  const userId = userData?.id;
 
   useEffect(() => {
-    if (userData?.id) fetchData(1);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userData?.id]);
+    if (userId) getSummeryDataByUserId(setSummary, userId);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+    let batal = false;
+    setLoading(true);
+    getRequest(userId, page).then((result) => {
+      if (batal) return;
+      setLoading(false);
+      if (result.status !== "success") {
+        showToast(result.message || "Gagal mengambil data", "error");
+        return;
+      }
+      if (page > 1 && page > result.totalPage) {
+        goToPage(result.totalPage, { replace: true });
+        return;
+      }
+      setList({ requests: result.data, page: result.page, totalData: result.totalData });
+    });
+    return () => {
+      batal = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, page]);
 
   const summaryValue = (label) =>
     summary.find((item) => item.label === label)?.value || 0;
@@ -208,65 +220,29 @@ const DashboardHome = () => {
           visible: { opacity: 1, y: 0 },
         }}
       >
-        <TableRiwayatUser
-          historyRequest={historRequest}
-          page={page}
-          limit={10}
-          isLoading={loading}
-        />
-      </Motion.div>
-
-      {/* Pagination */}
-      {totalPage > 1 && (
-        <div className="flex justify-end items-center gap-2 mt-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => changePageHandler(page - 1)}
-            disabled={page === 1}
-            className="rounded-full hover:bg-gray-100 disabled:opacity-50"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-
-          {generatePaginationPages(page, totalPage).map((pageNumber, index) => {
-            if (pageNumber === "..") {
-              return (
-                <span
-                  key={`dots-${index}`}
-                  className="px-2 text-gray-400 font-bold"
-                >
-                  ..
-                </span>
-              );
+        <div ref={listRef} aria-busy={loading} className="scroll-mt-24">
+          <TableRiwayatUser
+            historyRequest={list?.requests}
+            page={list?.page}
+            limit={LIMIT}
+            isLoading={loading}
+            listUrl={listUrl}
+            footer={
+              list && (
+                <ButtonPagination
+                  page={page}
+                  limit={LIMIT}
+                  totalData={list.totalData}
+                  itemLabel="pengajuan"
+                  loading={loading}
+                  onPageChange={goToPage}
+                  scrollTargetRef={listRef}
+                />
+              )
             }
-            return (
-              <Button
-                key={pageNumber}
-                variant={page === pageNumber ? "default" : "ghost"}
-                onClick={() => changePageHandler(pageNumber)}
-                className={`h-8 w-8 rounded-full p-0 text-xs font-bold ${
-                  page === pageNumber
-                    ? "bg-[#4318FF] text-white hover:bg-[#3311CC]"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-              >
-                {pageNumber}
-              </Button>
-            );
-          })}
-
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => changePageHandler(page + 1)}
-            disabled={page === totalPage}
-            className="rounded-full hover:bg-gray-100 disabled:opacity-50"
-          >
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          />
         </div>
-      )}
+      </Motion.div>
     </Motion.div>
   );
 };

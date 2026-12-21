@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { getRequestDetail, updateRequestStatus } from "../../../utils/api/request";
-import { useParams, Link } from "react-router";
+import { useLocation, useParams, Link } from "react-router";
 import { addResponseHandler } from "../../../utils/action";
 import {
   Loader2,
@@ -50,6 +50,7 @@ import PageHeader from "@/components/ui/PageHeader";
 const RequestDetail = () => {
   const { showToast } = useToast();
   const { id } = useParams();
+  const location = useLocation();
   const [requestDetail, setRequestDetail] = useState(null);
   const [responses, setResponses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -189,7 +190,7 @@ const RequestDetail = () => {
     <div className="space-y-8 pb-10">
       {loading && <LoadingOverlay />}
 
-      <PageHeader backTo="/admin/pengajuan" icon={FileText} title="Detail Pengajuan" description="Tinjau dan kelola pengajuan surat ini" />
+      <PageHeader backTo={location.state?.backTo || "/admin/pengajuan"} icon={FileText} title="Detail Pengajuan" description="Tinjau dan kelola pengajuan surat ini" />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 space-y-6">

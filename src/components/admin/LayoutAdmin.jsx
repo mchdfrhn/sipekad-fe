@@ -96,6 +96,7 @@ const LayoutAdmin = () => {
     // Set new timer for debounced URL update
     debounceTimer.current = setTimeout(() => {
       const newParams = new URLSearchParams(window.location.search);
+      newParams.delete("hal"); // hasil pencarian baru mulai dari halaman 1
       if (value) {
         newParams.set("q", value);
       } else {
@@ -112,6 +113,7 @@ const LayoutAdmin = () => {
     }
     const newParams = new URLSearchParams(window.location.search);
     newParams.delete("q");
+    newParams.delete("hal");
     setSearchParams(newParams, { replace: true });
   };
 
@@ -502,7 +504,7 @@ const LayoutAdmin = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
-          className="flex-1 p-4 lg:p-6 lg:pt-0 pb-20"
+          className="flex-1 p-4 lg:p-6 lg:pt-0 pb-20 lg:pb-24"
         >
           {/* Fallback title for pages without their own PageHeader */}
           <h1 className="hidden md:block group-has-[[data-page-header]]/layout:!hidden text-2xl font-bold text-[#2B3674] capitalize mb-6 px-2">
