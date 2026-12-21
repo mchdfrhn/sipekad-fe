@@ -1,7 +1,5 @@
 import {
   Trash,
-  ArrowLeft,
-  ArrowRight,
   User as UserIcon,
   Plus,
   Search,
@@ -11,13 +9,13 @@ import {
   Users,
 } from "lucide-react";
 import { motion as Motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAllUserForAdmin } from "../../../utils/api/user";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import AddUserForm from "./AddUserForm";
 import { deleteUserForAdmin, resetPasswordAction } from "../../../utils/action";
 import ConfirmDialog from "../../ui/ConfirmDialog";
-import { LoadingOverlay, TableSkeleton } from "@/components/ui/Loading";
+import { TableSkeleton } from "@/components/ui/Loading";
 import EmptyState from '../../ui/EmptyState';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,22 +28,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { STUDENT_PRODI } from "@/utils/constant";
 import { useToast } from "@/utils/hooks/useToast";
-import { generatePaginationPages } from "@/utils/helpers";
+import useListParams from "@/utils/hooks/useListParams";
+import ButtonPagination from "@/components/ui/ButtonPagination";
 import { getPendingUsers } from "../../../utils/api/user";
 import PageHeader from "@/components/ui/PageHeader";
+
+const LIMIT = 15;
 
 const User = () => {
   const { showToast } = useToast();
   const [showForm, setShowForm] = useState(false);
-  const [users, setUsers] = useState([]);
-  const [totalPage, setTotalPage] = useState(1);
-  const [page, setPage] = useState(1);
+  const { params, page, listUrl, setFilter, goToPage } = useListParams();
+  const filterProdi = params.get("prodi") || "default";
+  const searchTerm = params.get("q") || "";
+  // null = belum pernah termuat. page ikut disimpan supaya nomor baris cocok dengan datanya
+  const [list, setList] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const listRef = useRef(null);
   const [alertDelete, setAlertDelete] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState(null);
-  const limit = 15;
-  const [filterProdi, setFilterProdi] = useState("default");
-  const [searchParams] = useSearchParams();
-  const searchTerm = searchParams.get("q") || "";
   const [loading, setLoading] = useState(true);
   const [alertReset, setAlertReset] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
@@ -71,54 +72,37 @@ const User = () => {
     }
   };
 
-  const handlePageChange = async (p) => {
-    setLoading(true);
-    const users = await getAllUserForAdmin(p, limit, filterProdi, searchTerm);
-    if (users.status === "success") {
-      setUsers(users.data);
-      setPage(users.page);
-      setTotalPage(users.totalPage);
-    }
-    setLoading(false);
-  };
-
-  const handleFilterProdi = async (prodi) => {
-    setLoading(true);
-    setFilterProdi(prodi);
-    setPage(1);
-    const result = await getAllUserForAdmin(1, limit, prodi, searchTerm);
-    if (result.status === "success") {
-      setUsers(result.data);
-      setTotalPage(result.totalPage);
-      setPage(result.page);
-    }
-    setLoading(false);
-  };
+  const reload = () => setReloadKey((k) => k + 1);
 
   useEffect(() => {
-    const getUsers = async () => {
-      setLoading(true);
-      const result = await getAllUserForAdmin(
-        1,
-        limit,
-        filterProdi,
-        searchTerm,
-      );
-      if (result.status === "success") {
-        setUsers(result.data);
-        setTotalPage(result.totalPage);
-        setPage(result.page);
-      }
+    let batal = false;
+    setLoading(true);
+    getAllUserForAdmin(page, LIMIT, filterProdi, searchTerm).then((result) => {
+      if (batal) return;
       setLoading(false);
+      if (result.status !== "success") {
+        showToast(result.message || "Gagal memuat pengguna", "error");
+        return;
+      }
+      // Halaman bisa melebihi total, misalnya setelah data terakhirnya dihapus
+      if (page > 1 && page > result.totalPage) {
+        goToPage(result.totalPage, { replace: true });
+        return;
+      }
+      setList({ users: result.data, page: result.page, totalData: result.totalData });
+    });
+    return () => {
+      batal = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, filterProdi, searchTerm, reloadKey]);
 
-    getUsers();
-
+  useEffect(() => {
     // fetch pending count for badge
     getPendingUsers().then((r) => {
       if (r.status === "success") setPendingCount(r.totalData ?? r.data?.length ?? 0);
     });
-  }, [filterProdi, searchTerm]);
+  }, []);
 
   const handleDeleteClick = (id) => {
     setSelectedUserId(id);
@@ -127,19 +111,11 @@ const User = () => {
 
   const confirmDelete = async () => {
     if (selectedUserId) {
-      const result = await deleteUserForAdmin(
-        selectedUserId,
-        setUsers,
-        page,
-        setPage,
-        setTotalPage,
-        limit,
-        filterProdi,
-        searchTerm,
-      );
+      const result = await deleteUserForAdmin(selectedUserId);
 
       if (result && result.status === "success") {
         showToast("User berhasil dihapus", "success");
+        reload();
       } else {
         showToast("Gagal menghapus user", "error");
       }
@@ -172,13 +148,7 @@ const User = () => {
       <AddUserForm
         showForm={showForm}
         setShowForm={setShowForm}
-        setPage={setPage}
-        setTotalPage={setTotalPage}
-        setUsers={setUsers}
-        page={page}
-        limit={limit}
-        prodi={filterProdi}
-        search={searchTerm}
+        onSuccess={reload}
       />
 
 
@@ -226,9 +196,8 @@ const User = () => {
           </Link>
         </div>
 
-        <Card className="border-0 shadow-lg rounded-[20px] bg-white flex-1 flex flex-col">
-          <CardContent className="p-0 pb-6 flex-1 flex flex-col justify-between relative">
-            {loading && <LoadingOverlay />}
+        <Card ref={listRef} className="scroll-mt-24 border-0 shadow-lg rounded-[20px] bg-white flex flex-col overflow-hidden">
+          <CardContent className="p-0" aria-busy={loading}>
             <Motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -257,7 +226,7 @@ const User = () => {
                                   <DropdownMenuItem
                                     key={option.value}
                                     onClick={() =>
-                                      handleFilterProdi(option.value)
+                                      setFilter("prodi", option.value)
                                     }
                                     className={`cursor-pointer capitalize px-4 py-2 text-sm font-semibold transition-colors duration-200 rounded-lg ${
                                       filterProdi === option.value
@@ -289,8 +258,10 @@ const User = () => {
                     })}
                   </tr>
                 </thead>
-                <tbody>
-                  {users.length === 0 ? (
+                <tbody className={`transition-opacity ${loading && list ? "opacity-50" : ""}`}>
+                  {!list ? (
+                    loading && <TableSkeleton rows={LIMIT} cols={headers.length} />
+                  ) : list.users.length === 0 ? (
                     <tr>
                       <td colSpan={headers.length}>
                         <EmptyState
@@ -302,7 +273,7 @@ const User = () => {
                     </tr>
                   ) : (
                     <>
-                      {users.map((value, index) => (
+                      {list.users.map((value, index) => (
                         <Motion.tr
                           key={value.id}
                           initial={{ opacity: 0, x: -10 }}
@@ -314,12 +285,12 @@ const User = () => {
                         >
                           <td className="px-4 md:px-6 py-2.5 whitespace-nowrap">
                             <span className="text-xs md:text-sm font-bold text-[#2B3674]">
-                              {(page - 1) * limit + index + 1}
+                              {(list.page - 1) * LIMIT + index + 1}
                             </span>
                           </td>
                           <td className="px-4 md:px-6 py-2.5 whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <Link to={`/admin/user/${value.id}`}>
+                              <Link to={`/admin/user/${value.id}`} state={{ backTo: listUrl }}>
                                 <Avatar className="h-6 w-6 md:h-8 md:w-8">
                                   <AvatarImage
                                     src={value?.url_photo}
@@ -332,6 +303,7 @@ const User = () => {
                               </Link>
                               <Link
                                 to={`/admin/user/${value.id}`}
+                                state={{ backTo: listUrl }}
                                 className="text-xs md:text-sm font-bold text-[#2B3674] hover:text-[#4318FF] truncate max-w-[120px] md:max-w-none block"
                               >
                                 {value.full_name}
@@ -382,79 +354,22 @@ const User = () => {
                           </td>
                         </Motion.tr>
                       ))}
-                      {/* Render Empty Rows to maintain height */}
-                      {limit - users.length > 0 &&
-                        [...Array(limit - users.length)].map((_, i) => (
-                          <tr
-                            key={`empty-${i}`}
-                            className="border-b border-gray-50 last:border-0 h-[48px]"
-                          >
-                            <td
-                              colSpan={headers.length}
-                              className="px-6 py-2.5 whitespace-nowrap"
-                            >
-                              &nbsp;
-                            </td>
-                          </tr>
-                        ))}
                     </>
                   )}
                 </tbody>
               </table>
             </Motion.div>
 
-            {/* Pagination */}
-            {totalPage > 1 && (
-              <div className="flex justify-center items-center gap-2 mt-auto pt-6 border-t border-gray-50">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => handlePageChange(page - 1)}
-                  disabled={page === 1}
-                  className="rounded-full hover:bg-gray-100 disabled:opacity-50"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </Button>
-
-                {generatePaginationPages(page, totalPage).map(
-                  (pageNumber, index) => {
-                    if (pageNumber === "..") {
-                      return (
-                        <span
-                          key={`dots-${index}`}
-                          className="px-2 text-gray-400 font-bold"
-                        >
-                          ..
-                        </span>
-                      );
-                    }
-                    return (
-                      <Button
-                        key={pageNumber}
-                        variant={page === pageNumber ? "default" : "ghost"}
-                        onClick={() => handlePageChange(pageNumber)}
-                        className={`h-8 w-8 rounded-full p-0 text-xs font-bold ${
-                          page === pageNumber
-                            ? "bg-[#4318FF] text-white hover:bg-[#3311CC]"
-                            : "text-gray-500 hover:bg-gray-100"
-                        }`}
-                      >
-                        {pageNumber}
-                      </Button>
-                    );
-                  },
-                )}
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => handlePageChange(page + 1)}
-                  disabled={page === totalPage}
-                  className="rounded-full hover:bg-gray-100 disabled:opacity-50"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
+            {list && (
+              <ButtonPagination
+                page={page}
+                limit={LIMIT}
+                totalData={list.totalData}
+                itemLabel="pengguna"
+                loading={loading}
+                onPageChange={goToPage}
+                scrollTargetRef={listRef}
+              />
             )}
           </CardContent>
         </Card>

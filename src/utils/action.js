@@ -1,11 +1,10 @@
-import { getRequest, postrequest } from "./api/request";
+import { postrequest } from "./api/request";
 import { addResponse } from "./api/response";
 import { uploadPdf } from "./api/uploadPdf.js";
 import { getAllRequestForAdmin } from "./api/request";
 import {
   addUser,
   deleteUser,
-  getAllUserForAdmin,
   updateUserForAdmin,
   resetPasswordApi,
 } from "./api/user.js";
@@ -147,42 +146,12 @@ export const filterStatus = async (
   }
 };
 
-export const filterStatusForUserDetail = async (
-  status,
-  setRequest,
-  setPage,
-  setTotalPage,
-  getAllData,
-  userId,
-  page = 1,
-) => {
-  let result;
-
-  if (!getAllData) {
-    result = await getRequest(userId, page, status);
-  } else {
-    result = await getRequest(userId);
-  }
-
-  if (result.status === "success") {
-    setRequest(result.data);
-    setPage(result.page);
-    setTotalPage(result.totalPage);
-  }
-};
-
 export const addUserForAdmin = async (
   data,
   setErrorMessage,
   setShowForm,
   showForm,
-  setUsers,
-  setPage,
-  setTotalPage,
-  page,
-  limit,
-  prodi,
-  search,
+  onSuccess,
 ) => {
   const token = localStorage.getItem("tokenKey");
   const result = await addUser(token, data);
@@ -197,38 +166,14 @@ export const addUserForAdmin = async (
 
   if (result.status === "success") {
     setShowForm(!showForm);
-    const users = await getAllUserForAdmin(page, limit, prodi, search);
-    setUsers(users.data);
-    setPage(users.page);
-    setTotalPage(users.totalPage);
+    onSuccess();
     return result;
   }
   return result;
 };
 
-export const deleteUserForAdmin = async (
-  userId,
-  setUsers,
-  page,
-  setPage,
-  setTotalPage,
-  limit,
-  prodi,
-  search,
-  onSuccess, // Added callback
-) => {
-  const token = localStorage.getItem("tokenKey");
-  const result = await deleteUser(token, userId);
-  if (result.status === "success") {
-    if (onSuccess) onSuccess(); // Execute callback
-    const users = await getAllUserForAdmin(page, limit, prodi, search);
-    setUsers(users.data);
-    setPage(users.page);
-    setTotalPage(users.totalPage);
-    return result; // Return result for toast
-  }
-  return result;
-};
+export const deleteUserForAdmin = (userId) =>
+  deleteUser(localStorage.getItem("tokenKey"), userId);
 
 export const updateUserForAdminAction = async (
   userId,

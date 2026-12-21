@@ -33,15 +33,16 @@ const userStatusBadgeClass = (status) => {
   return map[status] || "bg-gray-50 text-gray-600 border-gray-100";
 };
 
-const TableRiwayatUser = ({ historyRequest, page, limit = 10, isLoading }) => {
+const TableRiwayatUser = ({ historyRequest = [], page, limit = 10, isLoading, listUrl, footer }) => {
   const colCount = 5; // No, Jenis Surat, Tanggal, Status, Aksi
+  const linkState = listUrl ? { backTo: listUrl } : undefined;
 
   return (
     <Motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="w-full overflow-hidden mt-4 premium-card relative min-h-[500px]"
+      className="w-full overflow-hidden mt-4 premium-card relative"
     >
       <div className="flex items-center justify-between px-4 md:px-6 pt-4 md:pt-6 pb-4">
         <h2 className="text-xl font-bold text-[#2B3674]">Riwayat Pengajuan</h2>
@@ -61,13 +62,9 @@ const TableRiwayatUser = ({ historyRequest, page, limit = 10, isLoading }) => {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
-            {isLoading ? (
-              <tr>
-                <td colSpan={colCount} className="p-0">
-                  <TableSkeleton rows={limit} cols={colCount} />
-                </td>
-              </tr>
+          <tbody className={`divide-y divide-gray-50 transition-opacity ${isLoading && historyRequest.length ? "opacity-50" : ""}`}>
+            {isLoading && historyRequest.length === 0 ? (
+              <TableSkeleton rows={limit} cols={colCount} />
             ) : historyRequest.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className="px-6 py-20 text-center">
@@ -104,7 +101,7 @@ const TableRiwayatUser = ({ historyRequest, page, limit = 10, isLoading }) => {
                     </td>
 
                     <td className="px-4 py-3">
-                      <Link to={`/dashboard/${value.id}`} className="text-xs md:text-sm font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition-all">
+                      <Link to={`/dashboard/${value.id}`} state={linkState} className="text-xs md:text-sm font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition-all">
                         {value.type}
                       </Link>
                     </td>
@@ -126,7 +123,7 @@ const TableRiwayatUser = ({ historyRequest, page, limit = 10, isLoading }) => {
                     </td>
 
                     <td className="px-4 py-3 text-center">
-                      <Link to={`/dashboard/${value.id}`}>
+                      <Link to={`/dashboard/${value.id}`} state={linkState}>
                         <button type="button" className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition-colors">
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -134,17 +131,12 @@ const TableRiwayatUser = ({ historyRequest, page, limit = 10, isLoading }) => {
                     </td>
                   </Motion.tr>
                 ))}
-                {limit - historyRequest.length > 0 &&
-                  [...Array(limit - historyRequest.length)].map((_, i) => (
-                    <tr key={`empty-${i}`} className="h-[48px]">
-                      <td colSpan={colCount}>&nbsp;</td>
-                    </tr>
-                  ))}
               </>
             )}
           </tbody>
         </table>
       </div>
+      {footer}
     </Motion.div>
   );
 };

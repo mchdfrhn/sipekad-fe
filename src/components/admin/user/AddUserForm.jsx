@@ -15,13 +15,7 @@ const prodiOptions = Object.values(STUDENT_PRODI).map((val) => ({
 const AddUserForm = ({
   showForm,
   setShowForm,
-  setUsers,
-  setPage,
-  setTotalPage,
-  page,
-  limit,
-  prodi,
-  search,
+  onSuccess,
 }) => {
   const { showToast } = useToast();
   const [username, setUsername] = useState("");
@@ -78,13 +72,7 @@ const AddUserForm = ({
       setErrMessage,
       setShowForm,
       showForm,
-      setUsers,
-      setPage,
-      setTotalPage,
-      page,
-      limit,
-      prodi,
-      search,
+      onSuccess,
     );
 
     if (result && result.status === "success") {

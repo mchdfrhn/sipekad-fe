@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import {
   X,
   FileText,
@@ -132,6 +132,7 @@ const RequestDetailUser = () => {
   const [revisionFile, setRevisionFile] = useState(null);
   const [isSubmittingRevision, setIsSubmittingRevision] = useState(false);
   const { id } = useParams();
+  const location = useLocation();
   const isEvent = Boolean(data?.event_period_id);
 
   const getRequestDetailForUser = useCallback(async () => {
@@ -223,7 +224,7 @@ const RequestDetailUser = () => {
       {isLoading && <LoadingOverlay />}
 
       <PageHeader
-        backTo="/dashboard"
+        backTo={location.state?.backTo || "/dashboard"}
         backLabel="Kembali ke Dashboard"
         icon={FileText}
         title="Detail Pengajuan"

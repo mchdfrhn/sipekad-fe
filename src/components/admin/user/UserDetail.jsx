@@ -1,7 +1,7 @@
 import { getUserDetail } from "../../../utils/api/user";
 import { getRequest } from "../../../utils/api/request";
-import { useParams, Link, useNavigate } from "react-router";
-import { useEffect, useState } from "react";
+import { useLocation, useParams, Link, useNavigate } from "react-router";
+import { useEffect, useRef, useState } from "react";
 import { TablePengajuan } from "../request/Requests";
 import {
   ArrowRight,
@@ -15,23 +15,30 @@ import {
   UserCheck,
 } from "lucide-react";
 import StatsCard from "../StatsCard";
-import { filterStatusForUserDetail, resetPasswordAction } from "../../../utils/action";
+import { resetPasswordAction } from "../../../utils/action";
 import { getSummeryDataByUserId } from "../../../utils/api/dashboardValue";
 import UpdateUserForm from "./UpdateUserForm";
 import ButtonPagination from "../../ui/ButtonPagination";
 import { useToast } from "@/utils/hooks/useToast";
+import useListParams from "@/utils/hooks/useListParams";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { useUser } from "@/utils/hooks/userContext";
 import { impersonateUser } from "@/utils/api/auth";
 import PageHeader from "@/components/ui/PageHeader";
 
 
+const LIMIT = 10; // sama dengan limit di getRequest
+
 const UserDetail = () => {
   const { showToast } = useToast();
   const [userDetail, setUserDetail] = useState(null);
-  const [request, setRequest] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalPage, setTotalPage] = useState(1);
+  const { params, page, listUrl, setFilter, goToPage } = useListParams();
+  const filterStatus = params.get("status") || "default";
+  const location = useLocation();
+  // null = belum pernah termuat. page ikut disimpan supaya nomor baris cocok dengan datanya
+  const [list, setList] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const listRef = useRef(null);
   const [summery, setSummery] = useState([]);
   const { id: userId } = useParams();
   const [showForm, setShowForm] = useState(false);
@@ -42,40 +49,35 @@ const UserDetail = () => {
   const navigate = useNavigate();
 
 
-  const getDetailUser = async (userId, p = 1) => {
-    const token = localStorage.getItem("tokenKey");
-    const result = await getUserDetail(token, userId);
-    if (result.status === "success") {
-      setUserDetail(result.data);
-    }
-
-    const requestResult = await getRequest(userId, p);
-    if (requestResult.status === "success") {
-      setRequest(requestResult.data);
-      setPage(requestResult.page);
-      setTotalPage(requestResult.totalPage);
-    }
-  };
-
   useEffect(() => {
-    getDetailUser(userId);
+    getUserDetail(localStorage.getItem("tokenKey"), userId).then((result) => {
+      if (result.status === "success") setUserDetail(result.data);
+    });
     getSummeryDataByUserId(setSummery, userId);
   }, [userId]);
-  const handlePageChange = async (p) => {
-    await getDetailUser(userId, p);
-  };
-  const onChangeHandler = async (e) => {
-    const status = e.target.value;
-    let getAllData = status === "default";
-    await filterStatusForUserDetail(
-      status,
-      setRequest,
-      setPage,
-      setTotalPage,
-      getAllData,
-      userId,
-    );
-  };
+
+  useEffect(() => {
+    let batal = false;
+    setLoading(true);
+    getRequest(userId, page, filterStatus).then((result) => {
+      if (batal) return;
+      setLoading(false);
+      if (result.status !== "success") {
+        showToast(result.message || "Gagal memuat riwayat pengajuan", "error");
+        return;
+      }
+      if (page > 1 && page > result.totalPage) {
+        goToPage(result.totalPage, { replace: true });
+        return;
+      }
+      setList({ requests: result.data, page: result.page, totalData: result.totalData });
+    });
+    return () => {
+      batal = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, page, filterStatus]);
+
   const confirmReset = async () => {
     setIsResetting(true);
     const result = await resetPasswordAction(userId);
@@ -112,7 +114,7 @@ const UserDetail = () => {
         showForm={showForm}
       />
       <PageHeader
-        backTo="/admin/user"
+        backTo={location.state?.backTo || "/admin/user"}
         icon={Users}
         title="Detail Pengguna"
         description="Informasi akun dan riwayat pengajuan"
@@ -242,19 +244,33 @@ const UserDetail = () => {
           icon={XCircle}
         />
       </div>
-      <div className="my-10">
+      <div
+        ref={listRef}
+        aria-busy={loading}
+        className="scroll-mt-24 mt-10 rounded-[20px] bg-white shadow-lg overflow-hidden"
+      >
         <TablePengajuan
-          requests={request}
-          dontDisplayLink={true}
+          requests={list?.requests}
+          page={list?.page}
+          limit={LIMIT}
+          loading={loading}
+          listUrl={listUrl}
           dontDisplayUsername={true}
-          onChangeHandler={onChangeHandler}
+          onStatusFilter={(status) => setFilter("status", status)}
+          currentStatus={filterStatus}
         />
+        {list && (
+          <ButtonPagination
+            page={page}
+            limit={LIMIT}
+            totalData={list.totalData}
+            itemLabel="pengajuan"
+            loading={loading}
+            onPageChange={goToPage}
+            scrollTargetRef={listRef}
+          />
+        )}
       </div>
-      <ButtonPagination
-        page={page}
-        totalPage={totalPage}
-        handlePageChange={handlePageChange}
-      />
       <ConfirmDialog
         isOpen={alertReset}
         onClose={() => setAlertReset(false)}

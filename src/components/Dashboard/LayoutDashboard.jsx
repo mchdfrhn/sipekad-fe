@@ -92,6 +92,7 @@ const LayoutDashboard = () => {
     // Set new timer for debounced URL update
     debounceTimer.current = setTimeout(() => {
       const newParams = new URLSearchParams(window.location.search);
+      newParams.delete("hal"); // hasil pencarian baru mulai dari halaman 1
       if (value) {
         newParams.set("q", value);
       } else {
@@ -108,6 +109,7 @@ const LayoutDashboard = () => {
     }
     const newParams = new URLSearchParams(window.location.search);
     newParams.delete("q");
+    newParams.delete("hal");
     setSearchParams(newParams, { replace: true });
   };
 
