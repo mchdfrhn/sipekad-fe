@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Download, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { generateTranscriptPdf } from "@/utils/api/transcript";
 
 // Browser ponsel umumnya tidak bisa menampilkan PDF di dalam halaman
 const bisaTampil = () => navigator.pdfViewerEnabled !== false;
 
 /** Isi terpisah supaya pratinjau dibuat ulang setiap kali jendela dibuka. */
-const PreviewBody = ({ nim, options, warnings, downloading, onDownload, onClose }) => {
-  const { tanggalCetak, nomor, kurikulum } = options;
+const PreviewBody = ({ loadPdf, warnings = [], downloading, onDownload, onClose }) => {
+  const [pdf, setPdf] = useState(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -18,17 +17,18 @@ const PreviewBody = ({ nim, options, warnings, downloading, onDownload, onClose 
     let batal = false;
     let blobUrl = "";
     setError("");
-    generateTranscriptPdf(nim, { tanggalCetak, nomor, kurikulum, pratinjau: true }).then((res) => {
+    loadPdf().then((res) => {
       if (batal) return;
       if (res.status !== "success") return setError(res.message);
       blobUrl = URL.createObjectURL(res.blob);
+      setPdf(res);
       setUrl(blobUrl);
     });
     return () => {
       batal = true;
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [nim, tanggalCetak, nomor, kurikulum, attempt]);
+  }, [loadPdf, attempt]);
 
   return (
     <>
@@ -76,7 +76,7 @@ const PreviewBody = ({ nim, options, warnings, downloading, onDownload, onClose 
         <Button variant="outline" onClick={onClose}>
           Kembali
         </Button>
-        <Button disabled={!url || downloading} onClick={onDownload}>
+        <Button disabled={!url || downloading} onClick={() => onDownload(pdf)}>
           {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           {downloading ? "Membuat PDF..." : "Unduh PDF"}
         </Button>
@@ -85,19 +85,18 @@ const PreviewBody = ({ nim, options, warnings, downloading, onDownload, onClose 
   );
 };
 
-/** Pratinjau PDF sebelum diunduh. Pratinjau tidak tercatat di Riwayat transkrip, unduhan tercatat. */
-const PdfPreviewDialog = ({ open, onClose, mahasiswa, ...body }) => (
+/**
+ * Lihat PDF transkrip sebelum diunduh.
+ * loadPdf (harus stabil, pakai useCallback) mengembalikan { status, blob, filename }; onDownload menerima hasilnya.
+ */
+const PdfPreviewDialog = ({ open, onClose, title, description, ...body }) => (
   <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
     <DialogContent className="flex h-[92dvh] w-[calc(100vw-1.5rem)] max-w-4xl flex-col gap-3 rounded-[20px] p-4 sm:p-5">
       <div className="space-y-1 pr-8">
-        <DialogTitle className="text-base font-bold text-[#2B3674]">
-          Pratinjau PDF{body.options.kurikulum ? ` · Kurikulum ${body.options.kurikulum}` : ""}
-        </DialogTitle>
-        <DialogDescription className="text-[#5A6785]">
-          {mahasiswa.nama || "-"} · {mahasiswa.nim}
-        </DialogDescription>
+        <DialogTitle className="text-base font-bold text-[#2B3674]">{title}</DialogTitle>
+        <DialogDescription className="text-[#5A6785]">{description}</DialogDescription>
       </div>
-      <PreviewBody nim={mahasiswa.nim} onClose={onClose} {...body} />
+      <PreviewBody onClose={onClose} {...body} />
     </DialogContent>
   </Dialog>
 );

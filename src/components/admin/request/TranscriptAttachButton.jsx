@@ -24,7 +24,7 @@ const TranscriptAttachButton = ({ nim, setFile }) => {
       showToast(preview.message, "error");
       return;
     }
-    const pdf = await generateTranscriptPdf(nim);
+    const pdf = await generateTranscriptPdf(nim, { sumber: "pengajuan" });
     setLoading(false);
     if (pdf.status !== "success") {
       showToast(pdf.message, "error");

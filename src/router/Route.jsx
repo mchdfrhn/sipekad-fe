@@ -61,6 +61,8 @@ const WhatsAppManager = lazyWithRetry(() => import("../pages/admin/WhatsAppManag
 const EmailManager = lazyWithRetry(() => import("../pages/admin/EmailManager"));
 const RequestAccess = lazyWithRetry(() => import("../pages/admin/RequestAccess"));
 const TranscriptGenerator = lazyWithRetry(() => import("../pages/admin/TranscriptGenerator"));
+const TranscriptCurriculum = lazyWithRetry(() => import("../pages/admin/TranscriptCurriculum"));
+const TranscriptHistory = lazyWithRetry(() => import("../pages/admin/TranscriptHistory"));
 const TranscriptConversions = lazyWithRetry(() => import("../pages/admin/TranscriptConversions"));
 
 // Lazy — Request
@@ -361,6 +363,14 @@ const Router = createBrowserRouter([
               {
                 path: "transkrip/konversi",
                 element: w(TranscriptConversions),
+              },
+              {
+                path: "transkrip/kurikulum",
+                element: w(TranscriptCurriculum),
+              },
+              {
+                path: "transkrip/riwayat",
+                element: w(TranscriptHistory),
               },
             ],
           },
