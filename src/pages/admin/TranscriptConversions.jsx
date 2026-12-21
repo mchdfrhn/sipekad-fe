@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Loading";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import CurriculumNotice from "@/components/admin/transcript/CurriculumNotice";
 import CurriculumToggle from "@/components/admin/transcript/CurriculumToggle";
 import TargetSelect from "@/components/admin/transcript/TargetSelect";
 import { useToast } from "@/utils/hooks/useToast";
@@ -88,6 +89,8 @@ const TranscriptConversions = () => {
           />
         }
       />
+
+      <CurriculumNotice kurikulum={kurikulum} />
 
       {error && (
         <p role="alert" className="text-sm bg-red-50 text-red-600 p-3 rounded-lg border border-red-100">

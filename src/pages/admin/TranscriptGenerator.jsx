@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Loading";
 import DatePicker from "@/components/ui/DatePicker";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import CurriculumNotice from "@/components/admin/transcript/CurriculumNotice";
 import CurriculumNotes from "@/components/admin/transcript/CurriculumNotes";
 import CurriculumPreview from "@/components/admin/transcript/CurriculumPreview";
 import CurriculumToggle from "@/components/admin/transcript/CurriculumToggle";
@@ -187,6 +188,8 @@ const TranscriptGenerator = () => {
           </CardContent>
         </Card>
       )}
+
+      {kurikulum?.dipetakan && <CurriculumNotice kurikulum={kurikulum.dipakai} />}
 
       {transcript && (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
