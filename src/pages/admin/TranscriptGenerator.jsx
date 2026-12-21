@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { format } from "date-fns";
-import { FileText, RefreshCw, Eye, AlertTriangle, Info, History, ArrowRightLeft } from "lucide-react";
+import { FileText, RefreshCw, Eye, AlertTriangle, Info, History, ArrowRightLeft, BookOpen } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -174,12 +174,20 @@ const TranscriptGenerator = () => {
         backTo={openNim ? "/admin/transkrip" : undefined}
         backLabel="Kembali ke pencarian"
         actions={
-          <Button asChild variant="outline">
-            <Link to="/admin/transkrip/konversi">
-              <ArrowRightLeft className="h-4 w-4" />
-              Daftar konversi
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link to="/admin/transkrip/kurikulum">
+                <BookOpen className="h-4 w-4" />
+                Data kurikulum
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/admin/transkrip/konversi">
+                <ArrowRightLeft className="h-4 w-4" />
+                Daftar konversi
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -204,7 +212,7 @@ const TranscriptGenerator = () => {
         </Card>
       )}
 
-      {kurikulum?.dipetakan && <CurriculumNotice kurikulum={kurikulum.dipakai} />}
+      {kurikulum?.perluValidasi && <CurriculumNotice kurikulum={kurikulum.dipakai} />}
 
       {transcript && (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
@@ -249,7 +257,7 @@ const TranscriptGenerator = () => {
                 </dl>
                 <p className="text-[13px] text-[#5A6785]">
                   {transcript.ringkasan
-                    ? `Angka setelah konversi, ini yang tercetak di PDF. Di portal: IPK ${fmt2(portal.ipk)}, ${portal.totalSks ?? "-"} SKS.`
+                    ? `Angka setelah disesuaikan dengan kurikulum, ini yang tercetak di PDF. Di portal: IPK ${fmt2(portal.ipk)}, ${portal.totalSks ?? "-"} SKS.`
                     : "Angka dari portal, ini yang tercetak di PDF."}
                 </p>
                 {kurikulum?.dipetakan && (

@@ -90,7 +90,7 @@ const TranscriptConversions = () => {
         }
       />
 
-      <CurriculumNotice kurikulum={kurikulum} />
+      {current?.perluValidasi && <CurriculumNotice kurikulum={kurikulum} />}
 
       {error && (
         <p role="alert" className="text-sm bg-red-50 text-red-600 p-3 rounded-lg border border-red-100">

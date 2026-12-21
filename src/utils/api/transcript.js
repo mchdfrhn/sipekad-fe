@@ -103,6 +103,35 @@ export const saveCourseConversion = async (source, kode, kodeAlternatif = null) 
   }
 };
 
+const curriculumUrl = (tahun) => `${BASE_URL}/transcripts/curricula/${tahun}`;
+
+/** Isi satu kurikulum: { tahun, semester, perluValidasi, versi, updatedAt, adminName }. versi 0 = daftar bawaan. */
+export const getCurriculum = async (tahun) => {
+  try {
+    return (await axios.get(curriculumUrl(tahun), { headers: getHeaders() })).data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+/** @param {{ versi: number, semester: object[][], perluValidasi: boolean, gantiKode?: { dari: string, ke: string }[] }} body */
+export const saveCurriculum = async (tahun, body) => {
+  try {
+    return (await axios.put(curriculumUrl(tahun), body, { headers: getHeaders() })).data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+/** Buang semua perubahan admin, kembali ke daftar bawaan. */
+export const resetCurriculum = async (tahun, versi) => {
+  try {
+    return (await axios.delete(curriculumUrl(tahun), { data: { versi }, headers: getHeaders() })).data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
 /** Riwayat transkrip yang dibuat admin. */
 export const getTranscriptLogs = async (limit = 10) => {
   try {
