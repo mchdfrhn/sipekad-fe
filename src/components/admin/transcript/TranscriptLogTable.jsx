@@ -39,7 +39,21 @@ const TranscriptLogTable = ({ logs }) => {
         </thead>
         <tbody>
           {logs.map((l) => {
-            const oleh = `${l.admin_name || "-"}${l.sumber === "pengajuan" ? " · lampiran pengajuan" : ""}`;
+            const oleh = (
+              <>
+                {l.admin_name || "-"}
+                {l.request_id ? (
+                  <>
+                    {" · "}
+                    <Link to={`/admin/pengajuan/${l.request_id}`} className="font-semibold text-[#4318FF] hover:underline">
+                      Pengajuan
+                    </Link>
+                  </>
+                ) : (
+                  l.sumber === "pengajuan" && " · lampiran pengajuan"
+                )}
+              </>
+            );
             return (
               <tr key={l.id} className="border-t border-gray-100 align-top text-[#2B3674]">
                 <td className="hidden md:table-cell px-4 py-3">

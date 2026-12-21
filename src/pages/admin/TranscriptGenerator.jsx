@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { format } from "date-fns";
-import { FileText, RefreshCw, Eye, AlertTriangle, Info, History, ArrowRightLeft, BookOpen } from "lucide-react";
+import { FileText, RefreshCw, Eye, AlertTriangle, Info, History, ArrowRightLeft, BookOpen, ClipboardList, Send } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/Loading";
 import DatePicker from "@/components/ui/DatePicker";
 import CurriculumNotice from "@/components/admin/transcript/CurriculumNotice";
@@ -15,6 +16,7 @@ import PdfPreviewDialog from "@/components/admin/transcript/PdfPreviewDialog";
 import StudentSearch, { NIM_PATTERN } from "@/components/admin/transcript/StudentSearch";
 import TranscriptLogTable from "@/components/admin/transcript/TranscriptLogTable";
 import { fmt2, formatDateTime } from "@/components/admin/transcript/format";
+import { adaBedaSks, saranPesan } from "@/components/admin/transcript/pesan";
 import { useToast } from "@/utils/hooks/useToast";
 import {
   getTranscript,
@@ -22,21 +24,31 @@ import {
   getTranscriptLogs,
   saveCourseConversion,
   saveBlob,
+  sendTranscriptToRequest,
 } from "@/utils/api/transcript";
+import { getRequestDetail } from "@/utils/api/request";
 
 const TABS = [
   { id: "siakad", label: "Data SIAKAD" },
   { id: "kurikulum", label: "Kurikulum" },
 ];
+// Status pengajuan yang bisa langsung dijawab dari halaman ini
+const BISA_DIKIRIM = new Set(["reviewing", "processing"]);
+const KIRIM = { label: "Kirim & selesaikan pengajuan", busyLabel: "Mengirim...", icon: Send };
 // Ditampilkan di Catatan mata kuliah, jadi tidak diulang di kartu Peringatan data
 const MAPPING_CODES = new Set(["OUTSIDE_CURRICULUM", "CURRICULUM_MAPPED"]);
 
 const TranscriptGenerator = () => {
   const { showToast } = useToast();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // Mahasiswa yang dibuka ditentukan URL, jadi tombol Kembali, Back browser, dan menu samping konsisten
   const nimParam = searchParams.get("nim") || "";
   const openNim = NIM_PATTERN.test(nimParam) ? nimParam : "";
+  // Dibuka dari detail pengajuan: hasilnya dikirim ke pengajuan itu, bukan diunduh
+  const pengajuanId = searchParams.get("pengajuan") || "";
+  const [pengajuanDimuat, setPengajuanDimuat] = useState(null);
+  const [pesanDiubah, setPesanDiubah] = useState(null);
   const [query, setQuery] = useState(openNim);
   const [transcript, setTranscript] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -104,6 +116,19 @@ const TranscriptGenerator = () => {
     setPreviewOpen(false);
   }, [openNim, loadTranscript, loadSebelumnya]);
 
+  useEffect(() => {
+    setPesanDiubah(null);
+    if (!pengajuanId) return;
+    let batal = false;
+    let data = null;
+    getRequestDetail(pengajuanId, (d) => (data = d), () => {}).then(() => {
+      if (!batal) setPengajuanDimuat({ id: pengajuanId, data });
+    });
+    return () => {
+      batal = true;
+    };
+  }, [pengajuanId]);
+
   const openStudent = (nim) => (nim === openNim ? loadTranscript(nim) : setSearchParams({ nim }));
 
   const clearStudent = () => {
@@ -149,6 +174,32 @@ const TranscriptGenerator = () => {
     }
   };
 
+  const memuatPengajuan = Boolean(pengajuanId) && pengajuanDimuat?.id !== pengajuanId;
+  const pengajuan = pengajuanId && !memuatPengajuan ? pengajuanDimuat.data : null;
+  const pengajuanCocok = pengajuan?.type === "Transkrip Nilai" && pengajuan.nim === openNim;
+  const modeKirim = pengajuanCocok && BISA_DIKIRIM.has(pengajuan.status);
+  const saran = useMemo(() => (transcript ? saranPesan(transcript) : ""), [transcript]);
+  // Mengikuti saran (termasuk saat kurikulum diganti) sampai admin mengubahnya sendiri
+  const pesan = pesanDiubah ?? saran;
+
+  const kirim = async () => {
+    setDownloading(true);
+    const res = await sendTranscriptToRequest(pengajuanId, {
+      pesan,
+      sidik: transcript.sidik,
+      tanggalCetak,
+      nomor,
+      kurikulum: kurikulumCetak,
+    });
+    setDownloading(false);
+    showToast(res.message, res.status === "success" ? "success" : "error");
+    if (res.status === "success") return navigate(`/admin/pengajuan/${pengajuanId}`, { replace: true });
+    if (res.code === "DATA_BERUBAH") {
+      setPreviewOpen(false);
+      loadTranscript(nim, { kurikulum: kurikulumCetak });
+    }
+  };
+
   const convert = async (note, kode) => {
     const { dipakai } = transcript.kurikulum;
     setConverting(true);
@@ -184,8 +235,8 @@ const TranscriptGenerator = () => {
         icon={FileText}
         title="Transkrip Generator"
         description="Cari mahasiswa berdasarkan NIM atau nama, periksa nilainya, lalu buat transkrip PDF."
-        backTo={openNim ? "/admin/transkrip" : undefined}
-        backLabel="Kembali ke pencarian"
+        backTo={pengajuanId ? `/admin/pengajuan/${pengajuanId}` : openNim ? "/admin/transkrip" : undefined}
+        backLabel={pengajuanId ? "Kembali ke pengajuan" : "Kembali ke pencarian"}
         actions={
           <>
             <Button asChild variant="outline">
@@ -203,6 +254,33 @@ const TranscriptGenerator = () => {
           </>
         }
       />
+
+      {pengajuanId && !memuatPengajuan && (
+        <div
+          role="note"
+          className={`flex gap-3 rounded-2xl border p-4 text-sm ${
+            modeKirim ? "border-[#4318FF]/20 bg-[#4318FF]/5 text-[#2B3674]" : "border-amber-300 bg-amber-50 text-amber-900"
+          }`}
+        >
+          <ClipboardList className={`h-5 w-5 shrink-0 ${modeKirim ? "text-[#4318FF]" : "text-amber-600"}`} />
+          <div className="min-w-0">
+            <p className="font-bold">
+              {modeKirim
+                ? `Untuk pengajuan transkrip ${pengajuan.full_name}`
+                : pengajuanCocok
+                  ? "Pengajuan ini tidak bisa dijawab dari sini"
+                  : "Pengajuan tidak cocok dengan mahasiswa ini"}
+            </p>
+            <p className="break-words">
+              {modeKirim
+                ? pengajuan.message && `Pesan mahasiswa: ${pengajuan.message}`
+                : pengajuanCocok
+                  ? "Statusnya sudah selesai atau masih menunggu mahasiswa. Transkrip tetap bisa diunduh."
+                  : "Transkrip tetap bisa diunduh, tetapi tidak bisa dikirim ke pengajuannya."}
+            </p>
+          </div>
+        </div>
+      )}
 
       <StudentSearch
         query={query}
@@ -416,6 +494,34 @@ const TranscriptGenerator = () => {
                     <Input id="nomor-dokumen" value={nomor} onChange={(e) => setNomor(e.target.value)} maxLength={100} />
                   </div>
                 </div>
+                {modeKirim && (
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <label htmlFor="pesan-mahasiswa" className="text-sm font-semibold text-[#2B3674]">
+                        Pesan untuk mahasiswa
+                      </label>
+                      {pesanDiubah !== null && pesanDiubah !== saran && (
+                        <button type="button" className="text-xs font-semibold text-[#4318FF] hover:underline" onClick={() => setPesanDiubah(null)}>
+                          Pakai saran
+                        </button>
+                      )}
+                    </div>
+                    <Textarea
+                      id="pesan-mahasiswa"
+                      rows={adaBedaSks(transcript) ? 9 : 3}
+                      maxLength={2000}
+                      className="rounded-xl border-gray-200 text-[#2B3674]"
+                      value={pesan}
+                      onChange={(e) => setPesanDiubah(e.target.value)}
+                    />
+                    {adaBedaSks(transcript) && (
+                      <p className="flex gap-1.5 text-xs text-amber-800">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        SKS transkrip berbeda dari SIAKAD, jadi penjelasannya ditambahkan ke saran pesan.
+                      </p>
+                    )}
+                  </div>
+                )}
                 {sebelumnya?.nim === m.nim && (
                   <p role="note" className="rounded-xl bg-[#F4F7FE] p-3 text-xs text-[#2B3674]">
                     Transkrip mahasiswa ini sudah pernah dibuat {sebelumnya.total} kali, terakhir{" "}
@@ -427,11 +533,15 @@ const TranscriptGenerator = () => {
                 )}
                 <Button
                   className="w-full"
-                  disabled={loading || converting || transcript.mataKuliah.length === 0}
+                  disabled={loading || converting || memuatPengajuan || transcript.mataKuliah.length === 0 || (modeKirim && !pesan.trim())}
                   onClick={() => setPreviewOpen(true)}
                 >
                   <Eye className="h-4 w-4" />
-                  {kurikulum?.dipetakan ? `Pratinjau PDF kurikulum ${kurikulum.dipakai}` : "Pratinjau PDF"}
+                  {modeKirim
+                    ? "Pratinjau & kirim"
+                    : kurikulum?.dipetakan
+                      ? `Pratinjau PDF kurikulum ${kurikulum.dipakai}`
+                      : "Pratinjau PDF"}
                 </Button>
               </CardContent>
             </Card>
@@ -468,14 +578,15 @@ const TranscriptGenerator = () => {
           open={previewOpen}
           onClose={() => setPreviewOpen(false)}
           title={`Pratinjau PDF${kurikulumCetak ? ` · Kurikulum ${kurikulumCetak}` : ""}`}
-          description={`${m.nama || "-"} · ${m.nim}`}
+          description={`${m.nama || "-"} · ${m.nim}${modeKirim ? ". Mahasiswa akan diberi tahu dan menerima PDF ini beserta pesanmu." : ""}`}
+          action={modeKirim ? KIRIM : undefined}
           loadPdf={loadPreview}
           warnings={[
             unmappedCount > 0 && `${unmappedCount} mata kuliah belum punya tujuan konversi dan dicetak di bagian terpisah.`,
             otherWarnings > 0 && `Ada ${otherWarnings} peringatan data yang sebaiknya diperiksa dulu.`,
           ].filter(Boolean)}
           downloading={downloading}
-          onDownload={download}
+          onDownload={modeKirim ? kirim : download}
         />
       )}
     </div>

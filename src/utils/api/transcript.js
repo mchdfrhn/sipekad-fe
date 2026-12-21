@@ -54,7 +54,7 @@ export const getTranscript = async (nim, { refresh = false, kurikulum } = {}) =>
 /**
  * Buat PDF transkrip. Mengembalikan { status: "success", blob, filename } atau { status: "fail", message }.
  * @param {string} nim
- * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string, pratinjau?: boolean, sumber?: "generator"|"pengajuan" }} [options]
+ * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string, pratinjau?: boolean }} [options]
  *   pratinjau = tidak dicatat di riwayat dan tidak diarsipkan
  */
 export const generateTranscriptPdf = async (nim, options = {}) => {
@@ -64,12 +64,26 @@ export const generateTranscriptPdf = async (nim, options = {}) => {
     if (options.nomor?.trim()) body.nomor = options.nomor.trim();
     if (options.kurikulum) body.kurikulum = options.kurikulum;
     if (options.pratinjau) body.pratinjau = true;
-    if (options.sumber) body.sumber = options.sumber;
     const res = await axios.post(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}/pdf`, body, {
       headers: getHeaders(),
       responseType: "blob",
     });
     return { status: "success", blob: res.data, filename: `transkrip-${nim}.pdf` };
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+/**
+ * Buat transkrip dan kirim sebagai jawaban pengajuan; pengajuannya langsung selesai.
+ * code "DATA_BERUBAH" = isi transkrip sudah lain dari yang dilihat admin.
+ * @param {{ pesan: string, sidik: string, tanggalCetak?: string, nomor?: string, kurikulum?: string }} isi
+ */
+export const sendTranscriptToRequest = async (requestId, { nomor, ...isi }) => {
+  try {
+    const url = `${BASE_URL}/transcripts/requests/${encodeURIComponent(requestId)}/send`;
+    const body = { ...isi, ...(nomor?.trim() && { nomor: nomor.trim() }) };
+    return (await axios.post(url, body, { headers: getHeaders() })).data;
   } catch (err) {
     return handleApiError(err);
   }

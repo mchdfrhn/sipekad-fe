@@ -456,7 +456,7 @@ const RequestDetailUser = () => {
                               })}
                             </span>
                           </div>
-                          <p className="text-sm text-[#2B3674] leading-relaxed">
+                          <p className="whitespace-pre-wrap break-words text-sm text-[#2B3674] leading-relaxed">
                             {res.message || "-"}
                           </p>
                           {res.url && (
