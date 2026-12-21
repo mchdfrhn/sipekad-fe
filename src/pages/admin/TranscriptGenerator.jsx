@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/ui/Loading";
 import DatePicker from "@/components/ui/DatePicker";
 import CurriculumNotice from "@/components/admin/transcript/CurriculumNotice";
 import CurriculumNotes from "@/components/admin/transcript/CurriculumNotes";
-import CurriculumPreview from "@/components/admin/transcript/CurriculumPreview";
 import CurriculumToggle from "@/components/admin/transcript/CurriculumToggle";
 import PdfPreviewDialog from "@/components/admin/transcript/PdfPreviewDialog";
 import StudentSearch, { NIM_PATTERN } from "@/components/admin/transcript/StudentSearch";
@@ -336,10 +335,7 @@ const TranscriptGenerator = () => {
             )}
 
             {tab === "kurikulum" && transcript.susunan && (
-              <>
-                <CurriculumNotes transcript={transcript} busy={converting || loading} onConvert={convert} />
-                <CurriculumPreview transcript={transcript} />
-              </>
+              <CurriculumNotes transcript={transcript} busy={converting || loading} onConvert={convert} />
             )}
           </div>
 
