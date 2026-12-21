@@ -35,7 +35,10 @@ const formatDateTime = (iso) =>
 const TranscriptGenerator = () => {
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get("nim") || "");
+  // Mahasiswa yang dibuka ditentukan URL, jadi tombol Kembali, Back browser, dan menu samping konsisten
+  const nimParam = searchParams.get("nim") || "";
+  const openNim = NIM_PATTERN.test(nimParam) ? nimParam : "";
+  const [query, setQuery] = useState(openNim);
   const [transcript, setTranscript] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -67,31 +70,39 @@ const TranscriptGenerator = () => {
       if (seq !== loadSeq.current) return;
       if (res.status === "success") {
         setTranscript(res.data);
-        setSearchParams({ nim }, { replace: true });
       } else {
         setError(res.message);
         if (!keep) setTranscript(null);
       }
       setLoading(false);
     },
-    [setSearchParams],
+    [],
   );
 
-  // Muat otomatis bila dibuka dengan ?nim=
   useEffect(() => {
-    const nim = searchParams.get("nim");
-    if (nim && NIM_PATTERN.test(nim)) loadTranscript(nim);
     loadLogs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadLogs]);
 
-  const clearStudent = () => {
+  useEffect(() => {
+    setQuery(openNim);
+    if (openNim) {
+      loadTranscript(openNim);
+      return;
+    }
+    // Kembali ke tampilan awal; hasil yang masih dimuat diabaikan
     loadSeq.current += 1;
     setLoading(false);
-    setQuery("");
     setError("");
     setTranscript(null);
-    setSearchParams({}, { replace: true });
+    setConfirmOpen(false);
+  }, [openNim, loadTranscript]);
+
+  const openStudent = (nim) => (nim === openNim ? loadTranscript(nim) : setSearchParams({ nim }));
+
+  const clearStudent = () => {
+    setQuery("");
+    setError("");
+    if (nimParam) setSearchParams({});
   };
 
   const seriousWarnings = useMemo(
@@ -157,6 +168,8 @@ const TranscriptGenerator = () => {
         icon={FileText}
         title="Transkrip Generator"
         description="Cari mahasiswa berdasarkan NIM atau nama, periksa nilainya, lalu buat transkrip PDF."
+        backTo={openNim ? "/admin/transkrip" : undefined}
+        backLabel="Kembali ke pencarian"
         actions={
           <Button asChild variant="outline">
             <Link to="/admin/transkrip/konversi">
@@ -173,9 +186,9 @@ const TranscriptGenerator = () => {
         error={error}
         setError={setError}
         loading={loading}
-        onSelect={loadTranscript}
+        onSelect={openStudent}
         onClear={clearStudent}
-        autoFocus={!searchParams.get("nim")}
+        autoFocus={!openNim}
       />
 
       {loading && !transcript && (
@@ -332,7 +345,7 @@ const TranscriptGenerator = () => {
           {/* Layar lebar: ikut menempel saat digulir. Layar kecil: di atas tabel, bukan di ujung halaman. */}
           <div className="order-first xl:order-none xl:sticky xl:top-28">
             <Card>
-              <CardHeader className="pb-2">
+              <CardHeader className="pb-2 space-y-0">
                 <CardTitle className="text-base font-bold text-[#2B3674]">Cetak PDF</CardTitle>
                 <CardDescription>
                   {m.nama || "-"} · {m.nim}
@@ -341,7 +354,12 @@ const TranscriptGenerator = () => {
               <CardContent className="space-y-3">
                 {kurikulum && (
                   <div className="space-y-1">
-                    <p className="text-sm font-semibold text-[#2B3674]">Kurikulum</p>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <p className="text-sm font-semibold text-[#2B3674]">Kurikulum</p>
+                      <p className="text-xs text-[#5A6785]">
+                        {kurikulum.dipakai === kurikulum.bawaan ? "Sesuai angkatan di NIM" : `Menurut NIM seharusnya ${kurikulum.bawaan}`}
+                      </p>
+                    </div>
                     <CurriculumToggle
                       className="bg-[#F4F7FE]"
                       options={kurikulum.pilihan}
@@ -352,9 +370,6 @@ const TranscriptGenerator = () => {
                         loadTranscript(m.nim, { kurikulum: value });
                       }}
                     />
-                    <p className="text-xs text-[#5A6785]">
-                      {kurikulum.dipakai === kurikulum.bawaan ? "Sesuai angkatan di NIM." : `Menurut NIM seharusnya ${kurikulum.bawaan}.`}
-                    </p>
                     {!kurikulum.dipetakan && (
                       <p className="text-xs text-[#5A6785]">
                         Sebaran mata kuliah prodi ini belum tersedia. Semester diambil dari portal.
@@ -414,7 +429,7 @@ const TranscriptGenerator = () => {
                   <tr key={l.id} className="border-t border-gray-100">
                     <td className="px-4 py-2 sm:whitespace-nowrap">{formatDateTime(l.created_at)}</td>
                     <td className="px-4 py-2">
-                      <button type="button" className="text-left hover:text-[#4318FF]" onClick={() => { setQuery(l.nim); loadTranscript(l.nim); }}>
+                      <button type="button" className="text-left hover:text-[#4318FF]" onClick={() => openStudent(l.nim)}>
                         <span className="font-semibold">{l.student_name || "-"}</span>
                         <span className="block text-xs text-[#5A6785]">{l.nim}</span>
                       </button>
