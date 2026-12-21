@@ -11,7 +11,7 @@ import TargetSelect from "@/components/admin/transcript/TargetSelect";
 import { useToast } from "@/utils/hooks/useToast";
 import { getCourseConversions, saveCourseConversion } from "@/utils/api/transcript";
 
-const KURIKULUM = ["2022", "2024"];
+const KURIKULUM = ["2018", "2022", "2024"];
 const OUTSIDE = "__luar";
 const EMPTY_FORM = { sumberKode: "", sumberNama: "", kode: "", kodeAlternatif: "" };
 const toKode = (value) => (value === OUTSIDE ? null : value);
@@ -19,7 +19,7 @@ const asal = (k) => `${k.sumberKode} ${k.sumberNama}`.trim();
 
 const TranscriptConversions = () => {
   const { showToast } = useToast();
-  const [kurikulum, setKurikulum] = useState(KURIKULUM[0]);
+  const [kurikulum, setKurikulum] = useState("2022");
   const [dataByYear, setDataByYear] = useState({});
   const [error, setError] = useState("");
   const [form, setForm] = useState(EMPTY_FORM);
@@ -78,7 +78,7 @@ const TranscriptConversions = () => {
         actions={
           <CurriculumToggle
             className="bg-white shadow-sm"
-            prefix="Kurikulum "
+            prefix=""
             options={KURIKULUM}
             value={kurikulum}
             onChange={(k) => {
