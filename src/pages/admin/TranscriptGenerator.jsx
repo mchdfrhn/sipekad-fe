@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { format } from "date-fns";
-import { FileText, Search, RefreshCw, Download, AlertTriangle, Info, Loader2, History } from "lucide-react";
+import { FileText, Search, RefreshCw, Download, AlertTriangle, Info, Loader2, History, ArrowRightLeft } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import {
   getTranscript,
   generateTranscriptPdf,
   getTranscriptLogs,
-  saveCourseMapping,
+  saveCourseConversion,
   saveBlob,
 } from "@/utils/api/transcript";
 
@@ -27,7 +27,7 @@ const TABS = [
   { id: "siakad", label: "Data SIAKAD" },
   { id: "kurikulum", label: "Versi Kurikulum" },
 ];
-// Ditampilkan di Catatan pemetaan, jadi tidak diulang di kartu Peringatan data
+// Ditampilkan di Catatan mata kuliah, jadi tidak diulang di kartu Peringatan data
 const MAPPING_CODES = new Set(["OUTSIDE_CURRICULUM", "CURRICULUM_MAPPED"]);
 const fmt2 = (n) => (n === null || n === undefined ? "-" : Number(n).toFixed(2));
 const formatDateTime = (iso) =>
@@ -47,7 +47,7 @@ const TranscriptGenerator = () => {
   const [nomor, setNomor] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [tab, setTab] = useState("siakad");
-  const [remapping, setRemapping] = useState(false);
+  const [converting, setConverting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [logs, setLogs] = useState([]);
   const debounceRef = useRef(null);
@@ -155,17 +155,19 @@ const TranscriptGenerator = () => {
     }
   };
 
-  const remap = async (note, kode) => {
+  const convert = async (note, kode) => {
     const { dipakai } = transcript.kurikulum;
-    setRemapping(true);
-    const res = await saveCourseMapping({ kurikulum: dipakai, sumberKode: note.kode, sumberNama: note.nama }, kode);
+    setConverting(true);
+    // Konversi yang sudah ada bisa tertulis sedikit beda dari portal: ubah barisnya, jangan buat baru
+    const { sumberKode, sumberNama } = note.konversi || { sumberKode: note.kode, sumberNama: note.nama };
+    const res = await saveCourseConversion({ kurikulum: dipakai, sumberKode, sumberNama }, kode);
     if (res.status === "success") {
       await loadTranscript(transcript.mahasiswa.nim, { kurikulum: dipakai });
       showToast(res.message, "success");
     } else {
       showToast(res.message, "error");
     }
-    setRemapping(false);
+    setConverting(false);
   };
 
   const m = transcript?.mahasiswa;
@@ -174,7 +176,7 @@ const TranscriptGenerator = () => {
   const kurikulum = transcript?.kurikulum;
   const outsideCount = transcript?.luar?.length || 0;
   // Yang sudah sengaja dipilih "di luar kurikulum" tidak perlu ditindaklanjuti lagi
-  const unmappedCount = (transcript?.catatan || []).filter((c) => c.status === "luar" && !c.manual).length;
+  const unmappedCount = (transcript?.catatan || []).filter((c) => c.status === "luar" && !c.konversi).length;
 
   return (
     <div className="space-y-4">
@@ -182,6 +184,14 @@ const TranscriptGenerator = () => {
         icon={FileText}
         title="Transkrip Generator"
         description="Cari mahasiswa berdasarkan NIM, periksa data nilai dari SIAKAD, sesuaikan dengan kurikulum, lalu buat transkrip PDF."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/admin/transkrip/konversi">
+              <ArrowRightLeft className="h-4 w-4 mr-2" />
+              Daftar konversi
+            </Link>
+          </Button>
+        }
       />
 
       <Card>
@@ -291,7 +301,7 @@ const TranscriptGenerator = () => {
                         {t.id === "kurikulum" ? `${t.label} ${kurikulum.dipakai}` : t.label}
                         {t.id === "kurikulum" && unmappedCount > 0 && (
                           <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                            {unmappedCount} perlu dipetakan
+                            {unmappedCount} perlu dikonversi
                           </span>
                         )}
                       </button>
@@ -338,7 +348,7 @@ const TranscriptGenerator = () => {
             </Card>
             {tab === "kurikulum" && transcript.susunan && (
               <>
-                <CurriculumNotes transcript={transcript} busy={remapping || loading} onRemap={remap} />
+                <CurriculumNotes transcript={transcript} busy={converting || loading} onConvert={convert} />
                 <CurriculumPreview transcript={transcript} />
               </>
             )}
@@ -376,7 +386,16 @@ const TranscriptGenerator = () => {
                     </tr>
                   </tbody>
                 </table>
-                <p className="mt-2 text-xs text-[#718096]">PDF memakai angka dari portal.</p>
+                {transcript.ringkasan ? (
+                  <div className="mt-3 rounded-lg bg-[#4318FF]/5 p-3 text-sm text-[#2B3674]">
+                    <p className="font-semibold">
+                      Setelah konversi: {transcript.ringkasan.totalSks} SKS, IPK {fmt2(transcript.ringkasan.ipk)}
+                    </p>
+                    <p className="text-xs text-[#718096]">PDF memakai angka setelah konversi, bukan angka portal.</p>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-[#718096]">PDF memakai angka dari portal.</p>
+                )}
               </CardContent>
             </Card>
 
@@ -443,7 +462,7 @@ const TranscriptGenerator = () => {
                 </div>
                 <Button
                   className="w-full"
-                  disabled={downloading || loading || remapping || transcript.mataKuliah.length === 0}
+                  disabled={downloading || loading || converting || transcript.mataKuliah.length === 0}
                   onClick={() => (seriousWarnings.length ? setConfirmOpen(true) : download())}
                 >
                   {downloading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
@@ -504,7 +523,7 @@ const TranscriptGenerator = () => {
         description={
           (outsideCount > 0
             ? `${outsideCount} mata kuliah belum masuk kurikulum ${kurikulum.dipakai} dan akan dicetak di bagian terpisah. `
-            : "") + `Total peringatan: ${seriousWarnings.length}. PDF tetap memakai angka dari portal. Lanjutkan membuat PDF?`
+            : "") + `Total peringatan: ${seriousWarnings.length}. PDF memakai angka ${transcript?.ringkasan ? "setelah konversi" : "dari portal"}. Lanjutkan membuat PDF?`
         }
         confirmText="Ya, buat PDF"
         variant="primary"

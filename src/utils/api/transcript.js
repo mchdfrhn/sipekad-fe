@@ -72,12 +72,22 @@ export const generateTranscriptPdf = async (nim, options = {}) => {
   }
 };
 
+/** Daftar konversi satu kurikulum beserta mata kuliah tujuannya. */
+export const getCourseConversions = async (kurikulum) => {
+  try {
+    const res = await axios.get(`${BASE_URL}/transcripts/mappings`, { params: { kurikulum }, headers: getHeaders() });
+    return res.data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
 /**
- * Petakan mata kuliah portal ke kurikulum.
+ * Simpan konversi mata kuliah portal ke mata kuliah kurikulum.
  * @param {{ kurikulum: string, sumberKode: string, sumberNama: string }} source
- * @param {string|null|undefined} kode kode tujuan; null = di luar kurikulum; undefined = kembali otomatis
+ * @param {string|null|undefined} kode kode tujuan; null = di luar kurikulum; undefined = hapus konversi
  */
-export const saveCourseMapping = async (source, kode) => {
+export const saveCourseConversion = async (source, kode) => {
   const url = `${BASE_URL}/transcripts/mappings`;
   try {
     const res =

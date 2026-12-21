@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { ROMAN } from "./semester";
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
 const fmt = (n, digits) => n.toLocaleString("id-ID", { minimumFractionDigits: digits, maximumFractionDigits: 2 });
 
 const SemesterTable = ({ title, rows, highlight }) => {
