@@ -10,16 +10,25 @@ import { Skeleton } from "@/components/ui/Loading";
 import DatePicker from "@/components/ui/DatePicker";
 import CustomSelect from "@/components/ui/CustomSelect";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import CurriculumNotes from "@/components/admin/transcript/CurriculumNotes";
+import CurriculumPreview from "@/components/admin/transcript/CurriculumPreview";
 import { useToast } from "@/utils/hooks/useToast";
 import {
   searchTranscriptStudents,
   getTranscript,
   generateTranscriptPdf,
   getTranscriptLogs,
+  saveCourseMapping,
   saveBlob,
 } from "@/utils/api/transcript";
 
 const NIM_PATTERN = /^\d{8,15}$/;
+const TABS = [
+  { id: "siakad", label: "Data SIAKAD" },
+  { id: "kurikulum", label: "Versi Kurikulum" },
+];
+// Ditampilkan di Catatan pemetaan, jadi tidak diulang di kartu Peringatan data
+const MAPPING_CODES = new Set(["OUTSIDE_CURRICULUM", "CURRICULUM_MAPPED"]);
 const fmt2 = (n) => (n === null || n === undefined ? "-" : Number(n).toFixed(2));
 const formatDateTime = (iso) =>
   iso ? new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "-";
@@ -37,6 +46,8 @@ const TranscriptGenerator = () => {
   const [tanggalCetak, setTanggalCetak] = useState(format(new Date(), "yyyy-MM-dd"));
   const [nomor, setNomor] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [tab, setTab] = useState("siakad");
+  const [remapping, setRemapping] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [logs, setLogs] = useState([]);
   const debounceRef = useRef(null);
@@ -54,6 +65,7 @@ const TranscriptGenerator = () => {
       setShowSuggestions(false);
       setLoading(true);
       setError("");
+      if (!keep) setTab("siakad");
       if (!keep) setTranscript(null);
       const res = await getTranscript(nim, { refresh, kurikulum });
       if (res.status === "success") {
@@ -119,10 +131,11 @@ const TranscriptGenerator = () => {
     () => (transcript?.peringatan || []).filter((w) => w.level === "warning"),
     [transcript],
   );
-  const flaggedCodes = useMemo(
-    () => new Set((transcript?.peringatan || []).filter((w) => w.kode).map((w) => w.kode)),
+  const dataWarnings = useMemo(
+    () => (transcript?.peringatan || []).filter((w) => !MAPPING_CODES.has(w.code)),
     [transcript],
   );
+  const flaggedCodes = useMemo(() => new Set(dataWarnings.filter((w) => w.kode).map((w) => w.kode)), [dataWarnings]);
 
   const download = async () => {
     setConfirmOpen(false);
@@ -142,17 +155,33 @@ const TranscriptGenerator = () => {
     }
   };
 
+  const remap = async (note, kode) => {
+    const { dipakai } = transcript.kurikulum;
+    setRemapping(true);
+    const res = await saveCourseMapping({ kurikulum: dipakai, sumberKode: note.kode, sumberNama: note.nama }, kode);
+    if (res.status === "success") {
+      await loadTranscript(transcript.mahasiswa.nim, { kurikulum: dipakai });
+      showToast(res.message, "success");
+    } else {
+      showToast(res.message, "error");
+    }
+    setRemapping(false);
+  };
+
   const m = transcript?.mahasiswa;
   const portal = transcript?.portal;
   const hitung = transcript?.hitung;
   const kurikulum = transcript?.kurikulum;
+  const outsideCount = transcript?.luar?.length || 0;
+  // Yang sudah sengaja dipilih "di luar kurikulum" tidak perlu ditindaklanjuti lagi
+  const unmappedCount = (transcript?.catatan || []).filter((c) => c.status === "luar" && !c.manual).length;
 
   return (
     <div className="space-y-4">
       <PageHeader
         icon={FileText}
         title="Transkrip Generator"
-        description="Cari mahasiswa berdasarkan NIM, periksa data nilai dari portal akademik, lalu unduh transkrip PDF."
+        description="Cari mahasiswa berdasarkan NIM, periksa data nilai dari SIAKAD, sesuaikan dengan kurikulum, lalu buat transkrip PDF."
       />
 
       <Card>
@@ -246,44 +275,73 @@ const TranscriptGenerator = () => {
                     <span className="ml-1 font-semibold text-orange-600">Portal sedang tidak bisa dihubungi, ini data terakhir yang tersimpan.</span>
                   )}
                 </p>
+                {kurikulum?.dipetakan && (
+                  <div role="tablist" aria-label="Pratinjau transkrip" className="flex gap-1 rounded-xl bg-gray-50 p-1 mt-2">
+                    {TABS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === t.id}
+                        onClick={() => setTab(t.id)}
+                        className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                          tab === t.id ? "bg-white text-[#4318FF] shadow-sm" : "text-[#718096] hover:text-[#2B3674]"
+                        }`}
+                      >
+                        {t.id === "kurikulum" ? `${t.label} ${kurikulum.dipakai}` : t.label}
+                        {t.id === "kurikulum" && unmappedCount > 0 && (
+                          <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                            {unmappedCount} perlu dipetakan
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </CardHeader>
-              <CardContent className="p-0 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-[#2B3674]">
-                    <tr>
-                      <th className="px-3 py-2 text-center w-10">No</th>
-                      <th className="px-3 py-2 text-left">Kode</th>
-                      <th className="px-3 py-2 text-left">Mata Kuliah</th>
-                      <th className="px-3 py-2 text-center">Smt</th>
-                      <th className="px-3 py-2 text-center">SKS</th>
-                      <th className="px-3 py-2 text-center">Huruf</th>
-                      <th className="px-3 py-2 text-right">Bobot</th>
-                      <th className="px-3 py-2 text-right">Mutu</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {transcript.mataKuliah.map((mk, i) => {
-                      const flagged = flaggedCodes.has(mk.kode);
-                      return (
-                        <tr key={`${mk.kode}-${i}`} className={`border-t border-gray-100 ${flagged ? "bg-amber-50" : ""}`}>
-                          <td className="px-3 py-2 text-center text-gray-500">{i + 1}</td>
-                          <td className="px-3 py-2 font-mono text-xs">
-                            {mk.kode}
-                            {flagged && <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-amber-500" aria-label="Ada peringatan" />}
-                          </td>
-                          <td className="px-3 py-2">{mk.nama}</td>
-                          <td className="px-3 py-2 text-center">{mk.semester ?? "-"}</td>
-                          <td className="px-3 py-2 text-center">{mk.sks}</td>
-                          <td className="px-3 py-2 text-center font-semibold">{mk.huruf || "-"}</td>
-                          <td className="px-3 py-2 text-right">{fmt2(mk.bobot)}</td>
-                          <td className="px-3 py-2 text-right">{mk.bobot === null ? "-" : fmt2(mk.sks * mk.bobot)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </CardContent>
+              {tab === "siakad" && (
+                <CardContent className="p-0 overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 text-[#2B3674]">
+                      <tr>
+                        <th className="px-3 py-2 text-center w-10">No</th>
+                        <th className="px-3 py-2 text-left">Kode</th>
+                        <th className="px-3 py-2 text-left">Mata Kuliah</th>
+                        <th className="px-3 py-2 text-center">SKS</th>
+                        <th className="px-3 py-2 text-center">Huruf</th>
+                        <th className="px-3 py-2 text-right">Bobot</th>
+                        <th className="px-3 py-2 text-right">Mutu</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transcript.mataKuliah.map((mk, i) => {
+                        const flagged = flaggedCodes.has(mk.kode);
+                        return (
+                          <tr key={`${mk.kode}-${i}`} className={`border-t border-gray-100 ${flagged ? "bg-amber-50" : ""}`}>
+                            <td className="px-3 py-2 text-center text-gray-500">{i + 1}</td>
+                            <td className="px-3 py-2 font-mono text-xs">
+                              {mk.kode}
+                              {flagged && <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-amber-500" aria-label="Ada peringatan" />}
+                            </td>
+                            <td className="px-3 py-2">{mk.nama}</td>
+                            <td className="px-3 py-2 text-center">{mk.sks}</td>
+                            <td className="px-3 py-2 text-center font-semibold">{mk.huruf || "-"}</td>
+                            <td className="px-3 py-2 text-right">{fmt2(mk.bobot)}</td>
+                            <td className="px-3 py-2 text-right">{mk.bobot === null ? "-" : fmt2(mk.sks * mk.bobot)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </CardContent>
+              )}
             </Card>
+            {tab === "kurikulum" && transcript.susunan && (
+              <>
+                <CurriculumNotes transcript={transcript} busy={remapping || loading} onRemap={remap} />
+                <CurriculumPreview transcript={transcript} />
+              </>
+            )}
           </div>
 
           <div className="space-y-4">
@@ -322,17 +380,17 @@ const TranscriptGenerator = () => {
               </CardContent>
             </Card>
 
-            {transcript.peringatan.length > 0 && (
+            {dataWarnings.length > 0 && (
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base font-bold text-[#2B3674]">
-                    Peringatan data ({transcript.peringatan.length})
+                    Peringatan data ({dataWarnings.length})
                   </CardTitle>
                   <CardDescription>Periksa dan perbaiki di portal bila perlu, lalu muat ulang.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-2 text-sm">
-                    {transcript.peringatan.map((w, i) => (
+                    {dataWarnings.map((w, i) => (
                       <li key={i} className="flex gap-2">
                         {w.level === "warning" ? (
                           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
@@ -357,7 +415,10 @@ const TranscriptGenerator = () => {
                     <label className="text-sm font-semibold text-[#2B3674]">Kurikulum</label>
                     <CustomSelect
                       value={kurikulum.dipakai}
-                      onChange={(value) => loadTranscript(m.nim, { kurikulum: value })}
+                      onChange={(value) => {
+                        setTab("kurikulum");
+                        loadTranscript(m.nim, { kurikulum: value });
+                      }}
                       options={kurikulum.pilihan.map((k) => ({
                         value: k,
                         label: k === kurikulum.bawaan ? `${k} (sesuai NIM)` : k,
@@ -382,11 +443,11 @@ const TranscriptGenerator = () => {
                 </div>
                 <Button
                   className="w-full"
-                  disabled={downloading || loading || transcript.mataKuliah.length === 0}
+                  disabled={downloading || loading || remapping || transcript.mataKuliah.length === 0}
                   onClick={() => (seriousWarnings.length ? setConfirmOpen(true) : download())}
                 >
                   {downloading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-                  Unduh PDF
+                  {kurikulum?.dipetakan ? `Buat PDF kurikulum ${kurikulum.dipakai}` : "Buat PDF"}
                 </Button>
               </CardContent>
             </Card>
@@ -440,7 +501,11 @@ const TranscriptGenerator = () => {
         onClose={() => setConfirmOpen(false)}
         onConfirm={download}
         title="Ada peringatan data"
-        description={`Ditemukan ${seriousWarnings.length} peringatan pada data portal. PDF tetap memakai angka dari portal. Lanjutkan membuat PDF?`}
+        description={
+          (outsideCount > 0
+            ? `${outsideCount} mata kuliah belum masuk kurikulum ${kurikulum.dipakai} dan akan dicetak di bagian terpisah. `
+            : "") + `Total peringatan: ${seriousWarnings.length}. PDF tetap memakai angka dari portal. Lanjutkan membuat PDF?`
+        }
         confirmText="Ya, buat PDF"
         variant="primary"
       />

@@ -72,6 +72,24 @@ export const generateTranscriptPdf = async (nim, options = {}) => {
   }
 };
 
+/**
+ * Petakan mata kuliah portal ke kurikulum.
+ * @param {{ kurikulum: string, sumberKode: string, sumberNama: string }} source
+ * @param {string|null|undefined} kode kode tujuan; null = di luar kurikulum; undefined = kembali otomatis
+ */
+export const saveCourseMapping = async (source, kode) => {
+  const url = `${BASE_URL}/transcripts/mappings`;
+  try {
+    const res =
+      kode === undefined
+        ? await axios.delete(url, { data: source, headers: getHeaders() })
+        : await axios.put(url, { ...source, kode }, { headers: getHeaders() });
+    return res.data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
 /** Riwayat transkrip yang dibuat admin. */
 export const getTranscriptLogs = async (limit = 10) => {
   try {
