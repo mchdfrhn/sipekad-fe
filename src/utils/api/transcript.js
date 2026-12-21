@@ -33,11 +33,16 @@ export const searchTranscriptStudents = async (q) => {
   }
 };
 
-/** Data transkrip (pratinjau) satu NIM. refresh=true melewati cache server. */
-export const getTranscript = async (nim, refresh = false) => {
+/**
+ * Data transkrip (pratinjau) satu NIM.
+ * @param {string} nim
+ * @param {{ refresh?: boolean, kurikulum?: string }} [options] refresh melewati cache server;
+ *   kurikulum kosong = default dari angkatan di NIM
+ */
+export const getTranscript = async (nim, { refresh = false, kurikulum } = {}) => {
   try {
     const res = await axios.get(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}`, {
-      params: refresh ? { refresh: 1 } : undefined,
+      params: { ...(refresh && { refresh: 1 }), ...(kurikulum && { kurikulum }) },
       headers: getHeaders(),
     });
     return res.data;
@@ -49,18 +54,48 @@ export const getTranscript = async (nim, refresh = false) => {
 /**
  * Buat PDF transkrip. Mengembalikan { status: "success", blob, filename } atau { status: "fail", message }.
  * @param {string} nim
- * @param {{ tanggalCetak?: string, nomor?: string }} [options]
+ * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string }} [options]
  */
 export const generateTranscriptPdf = async (nim, options = {}) => {
   try {
     const body = {};
     if (options.tanggalCetak) body.tanggalCetak = options.tanggalCetak;
     if (options.nomor?.trim()) body.nomor = options.nomor.trim();
+    if (options.kurikulum) body.kurikulum = options.kurikulum;
     const res = await axios.post(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}/pdf`, body, {
       headers: getHeaders(),
       responseType: "blob",
     });
     return { status: "success", blob: res.data, filename: `transkrip-${nim}.pdf` };
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+/** Daftar konversi satu kurikulum beserta mata kuliah tujuannya. */
+export const getCourseConversions = async (kurikulum) => {
+  try {
+    const res = await axios.get(`${BASE_URL}/transcripts/mappings`, { params: { kurikulum }, headers: getHeaders() });
+    return res.data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+/**
+ * Simpan konversi mata kuliah portal ke mata kuliah kurikulum.
+ * @param {{ kurikulum: string, sumberKode: string, sumberNama: string }} source
+ * @param {string|null|undefined} kode kode tujuan; null = di luar kurikulum; undefined = hapus konversi
+ * @param {string|null} [kodeAlternatif] tujuan cadangan bila tujuan utama sudah punya nilai
+ */
+export const saveCourseConversion = async (source, kode, kodeAlternatif = null) => {
+  const url = `${BASE_URL}/transcripts/mappings`;
+  try {
+    const res =
+      kode === undefined
+        ? await axios.delete(url, { data: source, headers: getHeaders() })
+        : await axios.put(url, { ...source, kode, kodeAlternatif }, { headers: getHeaders() });
+    return res.data;
   } catch (err) {
     return handleApiError(err);
   }
