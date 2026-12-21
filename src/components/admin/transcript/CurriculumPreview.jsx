@@ -9,18 +9,18 @@ const SemesterTable = ({ title, rows, highlight }) => {
   const mutu = nilai.reduce((n, mk) => n + mk.sks * mk.bobot, 0);
 
   return (
-    <Card className={highlight ? "border-amber-200" : ""}>
+    <Card className={`overflow-hidden ${highlight ? "border-amber-300" : ""}`}>
       <CardContent className="p-0 overflow-x-auto">
-        <table className="w-full text-xs">
+        <table className="w-full text-[13px]">
           <caption className="text-left px-3 py-2 text-sm font-bold text-[#2B3674]">{title}</caption>
           <thead className="bg-gray-50 text-[#2B3674]">
             <tr>
               <th className="px-2 py-1.5 text-center w-8">No</th>
               <th className="px-2 py-1.5 text-left">Kode</th>
               <th className="px-2 py-1.5 text-left">Mata Kuliah</th>
-              <th className="px-2 py-1.5 text-center">sks</th>
-              <th className="px-2 py-1.5 text-center">NL</th>
-              <th className="px-2 py-1.5 text-right">BBT</th>
+              <th className="px-2 py-1.5 text-center">SKS</th>
+              <th className="px-2 py-1.5 text-center">Nilai</th>
+              <th className="px-2 py-1.5 text-right">Mutu</th>
             </tr>
           </thead>
           <tbody>
@@ -34,7 +34,7 @@ const SemesterTable = ({ title, rows, highlight }) => {
                   </td>
                 </tr>
               ) : (
-                <tr key={i} className={`border-t border-gray-100 ${r.mk ? "" : "text-gray-400"}`}>
+                <tr key={i} className={`border-t border-gray-100 ${r.mk ? "text-[#2B3674]" : "text-gray-500"}`}>
                   <td className="px-2 py-1.5 text-center">{r.no}</td>
                   <td className="px-2 py-1.5 whitespace-nowrap">{r.kode}</td>
                   <td className="px-2 py-1.5">{r.nama}</td>
@@ -63,12 +63,12 @@ const SemesterTable = ({ title, rows, highlight }) => {
 
 /** Pratinjau transkrip yang sudah disusun menurut kurikulum, sama dengan isi PDF. */
 const CurriculumPreview = ({ transcript }) => (
-  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+  <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start">
     {transcript.susunan.map((rows, i) => (
       <SemesterTable key={ROMAN[i]} title={`Semester ${ROMAN[i]}`} rows={rows} />
     ))}
     {transcript.luar.length > 0 && (
-      <div className="lg:col-span-2">
+      <div className="2xl:col-span-2">
         <SemesterTable
           highlight
           title={`Mata kuliah di luar kurikulum ${transcript.kurikulum.dipakai}`}

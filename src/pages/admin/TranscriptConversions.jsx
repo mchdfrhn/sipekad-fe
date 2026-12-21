@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Loading";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import CurriculumToggle from "@/components/admin/transcript/CurriculumToggle";
 import TargetSelect from "@/components/admin/transcript/TargetSelect";
 import { useToast } from "@/utils/hooks/useToast";
 import { getCourseConversions, saveCourseConversion } from "@/utils/api/transcript";
@@ -75,24 +76,16 @@ const TranscriptConversions = () => {
         backTo="/admin/transkrip"
         backLabel="Transkrip Generator"
         actions={
-          <div role="group" aria-label="Kurikulum" className="flex gap-1 rounded-xl bg-white p-1 shadow-sm">
-            {KURIKULUM.map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={k === kurikulum}
-                onClick={() => {
-                  setKurikulum(k);
-                  setForm(EMPTY_FORM);
-                }}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                  k === kurikulum ? "bg-[#4318FF] text-white" : "text-[#718096] hover:text-[#2B3674]"
-                }`}
-              >
-                Kurikulum {k}
-              </button>
-            ))}
-          </div>
+          <CurriculumToggle
+            className="bg-white shadow-sm"
+            prefix="Kurikulum "
+            options={KURIKULUM}
+            value={kurikulum}
+            onChange={(k) => {
+              setKurikulum(k);
+              setForm(EMPTY_FORM);
+            }}
+          />
         }
       />
 
@@ -167,14 +160,14 @@ const TranscriptConversions = () => {
               >
                 {noFallbackOption}
               </TargetSelect>
-              <p className="text-xs text-[#718096]">Dipakai bila tujuan utama sudah punya nilai.</p>
+              <p className="text-xs text-[#5A6785]">Dipakai bila tujuan utama sudah punya nilai.</p>
             </div>
             <Button
               type="submit"
               className="md:col-span-2 md:justify-self-end"
               disabled={saving || !current || !form.kode || !form.sumberNama.trim()}
             >
-              {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               Simpan
             </Button>
           </form>
@@ -197,7 +190,7 @@ const TranscriptConversions = () => {
               </div>
             )
           ) : current.konversi.length === 0 ? (
-            <p className="px-6 pb-6 text-sm text-[#718096]">
+            <p className="px-6 pb-6 text-sm text-[#5A6785]">
               Belum ada konversi. Tambahkan di atas, atau pilih langsung dari catatan mata kuliah saat memeriksa transkrip.
             </p>
           ) : (
@@ -210,9 +203,9 @@ const TranscriptConversions = () => {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-[#2B3674]">
                       {asal(k)}
-                      {!k.sumberKode && <span className="font-normal text-[#718096]"> · semua kode</span>}
+                      {!k.sumberKode && <span className="font-normal text-[#5A6785]"> · semua kode</span>}
                     </p>
-                    <p className="text-xs text-[#718096]">
+                    <p className="text-xs text-[#5A6785]">
                       Diubah {new Date(k.updatedAt).toLocaleDateString("id-ID", { dateStyle: "medium" })}
                       {k.adminName ? ` oleh ${k.adminName}` : ""}
                     </p>
@@ -230,7 +223,7 @@ const TranscriptConversions = () => {
                       </TargetSelect>
                       {k.kode && (
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-[#718096] shrink-0">Cadangan</span>
+                          <span className="text-xs text-[#5A6785] shrink-0">Cadangan</span>
                           <TargetSelect
                             className="min-w-0 py-1 text-xs"
                             label={`Cadangan ${asal(k)}`}

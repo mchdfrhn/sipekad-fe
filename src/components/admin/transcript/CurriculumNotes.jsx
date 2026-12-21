@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Loader2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import TargetSelect from "./TargetSelect";
 import { ROMAN } from "./semester";
@@ -6,15 +6,9 @@ import { ROMAN } from "./semester";
 const AUTO = "__auto";
 const OUTSIDE = "__luar";
 
-const STATUS = {
-  luar: { label: "Di luar kurikulum", className: "bg-amber-100 text-amber-800" },
-  konversi: { label: "Dikonversi", className: "bg-indigo-50 text-[#4318FF]" },
-  digabung: { label: "Digabung", className: "bg-indigo-50 text-[#4318FF]" },
-  disesuaikan: { label: "Disesuaikan otomatis", className: "bg-gray-100 text-gray-700" },
-};
-
 const describe = (note, tahun) => {
   const { tujuan, kurikulumLain: lain, status } = note;
+  if (note.konversi && !tujuan) return "Sengaja dicetak di luar kurikulum.";
   if (tujuan) {
     const nama = `${tujuan.kode} ${tujuan.nama} (semester ${ROMAN[tujuan.semester - 1]})`;
     if (status === "digabung") {
@@ -31,70 +25,95 @@ const describe = (note, tahun) => {
   return "Tidak ada di kurikulum manapun.";
 };
 
-/** Catatan mata kuliah yang tidak persis cocok dengan kurikulum, beserta konversinya. */
+const NoteRow = ({ note, tujuan, tahun, busy, onConvert }) => {
+  const perluDipilih = note.status === "luar" && !note.konversi;
+  return (
+    <li className="border-t border-gray-100 px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-[#2B3674]">
+          {note.nama}
+          <span className="font-normal text-[#5A6785]">
+            {" "}
+            · {note.kode} · {note.sks} sks · nilai {note.huruf || "-"}
+          </span>
+        </p>
+        <p className="text-[13px] text-[#5A6785] mt-0.5">{describe(note, tahun)}</p>
+      </div>
+      <TargetSelect
+        className={`lg:w-72 ${perluDipilih ? "border-amber-400" : ""}`}
+        label={`Konversi ${note.kode} ${note.nama}`}
+        tujuan={tujuan}
+        value={note.konversi ? (note.konversi.kode ?? OUTSIDE) : AUTO}
+        disabled={busy}
+        onChange={(v) => onConvert(note, v === AUTO ? undefined : v === OUTSIDE ? null : v)}
+      >
+        <option value={AUTO}>{perluDipilih ? "Pilih mata kuliah tujuan" : "Otomatis"}</option>
+        <option value={OUTSIDE}>Cetak di luar kurikulum</option>
+      </TargetSelect>
+    </li>
+  );
+};
+
+/** Catatan mata kuliah yang tidak persis cocok dengan kurikulum; yang perlu keputusan selalu di atas. */
 const CurriculumNotes = ({ transcript, busy, onConvert }) => {
   const { catatan, tujuan, kurikulum } = transcript;
-  const belumDiputuskan = catatan.filter((c) => c.status === "luar" && !c.konversi).length;
+  const perlu = catatan.filter((c) => c.status === "luar" && !c.konversi);
+  const dikonversi = catatan.filter((c) => c.konversi);
+  const otomatis = catatan.filter((c) => c.status !== "luar" && !c.konversi);
+  const rows = (notes) => (
+    <ul>
+      {notes.map((note, i) => (
+        <NoteRow
+          key={`${note.kode}-${note.nama}-${i}`}
+          note={note}
+          tujuan={tujuan}
+          tahun={kurikulum.dipakai}
+          busy={busy}
+          onConvert={onConvert}
+        />
+      ))}
+    </ul>
+  );
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
+    <Card className={perlu.length > 0 ? "border-amber-300" : ""}>
+      <CardHeader className="pb-3">
         <CardTitle className="text-base font-bold text-[#2B3674] flex items-center gap-2">
-          Catatan mata kuliah ({catatan.length})
-          {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-label="Menyimpan" />}
+          {perlu.length > 0 ? (
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+          ) : (
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
+          )}
+          {perlu.length > 0
+            ? `${perlu.length} mata kuliah perlu tujuan konversi`
+            : `Semua mata kuliah sudah sesuai kurikulum ${kurikulum.dipakai}`}
+          {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-500" aria-label="Memuat" />}
         </CardTitle>
-        <CardDescription>
-          {catatan.length === 0
-            ? `Semua mata kuliah cocok dengan kurikulum ${kurikulum.dipakai}.`
-            : `Konversi yang kamu pilih berlaku untuk semua mahasiswa kurikulum ${kurikulum.dipakai} dengan mata kuliah yang sama.`}
-        </CardDescription>
-        {belumDiputuskan > 0 && (
-          <p className="text-sm bg-amber-50 text-amber-800 border border-amber-100 rounded-lg p-3 flex gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            {belumDiputuskan} mata kuliah belum masuk kurikulum {kurikulum.dipakai}. Pilih mata kuliah tujuannya, atau biarkan
-            tercetak di bagian terpisah.
-          </p>
+        {perlu.length > 0 && (
+          <CardDescription>
+            Pilihanmu langsung tersimpan dan berlaku untuk semua mahasiswa kurikulum {kurikulum.dipakai}. Yang tidak dipilih
+            dicetak di bagian terpisah.
+          </CardDescription>
         )}
       </CardHeader>
-      {catatan.length > 0 && (
-        <CardContent className="p-0">
-          <ul>
-            {catatan.map((note, i) => (
-              <li
-                key={`${note.kode}-${note.nama}-${i}`}
-                className={`border-t border-gray-100 px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center gap-3 ${note.status === "luar" ? "bg-amber-50/60" : ""}`}
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[#2B3674]">
-                    {note.kode} {note.nama}
-                    <span className="font-normal text-[#718096]">
-                      {" "}
-                      · {note.sks} sks · nilai {note.huruf || "-"}
-                    </span>
-                  </p>
-                  <p className="text-xs text-[#718096] mt-0.5">
-                    <span className={`inline-block rounded-full px-2 py-0.5 mr-1.5 font-semibold ${STATUS[note.status].className}`}>
-                      {STATUS[note.status].label}
-                    </span>
-                    {describe(note, kurikulum.dipakai)}
-                  </p>
-                </div>
-                <TargetSelect
-                  className="lg:w-72"
-                  label={`Konversi ${note.kode} ${note.nama}`}
-                  tujuan={tujuan}
-                  value={note.konversi ? (note.konversi.kode ?? OUTSIDE) : AUTO}
-                  disabled={busy}
-                  onChange={(v) => onConvert(note, v === AUTO ? undefined : v === OUTSIDE ? null : v)}
-                >
-                  <option value={AUTO}>{note.status === "luar" && !note.konversi ? "Pilih mata kuliah tujuan" : "Otomatis"}</option>
-                  <option value={OUTSIDE}>Cetak di luar kurikulum</option>
-                </TargetSelect>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      )}
+      <CardContent className="p-0">
+        {perlu.length > 0 && rows(perlu)}
+        {[
+          { judul: "Sudah ditentukan", notes: dikonversi, open: true },
+          { judul: "Disesuaikan otomatis", notes: otomatis, open: false },
+        ].map(
+          ({ judul, notes, open }) =>
+            notes.length > 0 && (
+              <details key={judul} open={open} className="group border-t border-gray-100">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-4 sm:px-6 py-3 text-sm font-semibold text-[#2B3674] outline-none hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4318FF] [&::-webkit-details-marker]:hidden">
+                  <ChevronRight className="h-4 w-4 text-gray-500 transition-transform group-open:rotate-90" />
+                  {judul} ({notes.length})
+                </summary>
+                {rows(notes)}
+              </details>
+            ),
+        )}
+      </CardContent>
     </Card>
   );
 };
