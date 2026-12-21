@@ -54,7 +54,7 @@ export const getTranscript = async (nim, { refresh = false, kurikulum } = {}) =>
 /**
  * Buat PDF transkrip. Mengembalikan { status: "success", blob, filename } atau { status: "fail", message }.
  * @param {string} nim
- * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string, pratinjau?: boolean }} [options]
+ * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string, pratinjau?: boolean, sumber?: "generator"|"pengajuan" }} [options]
  *   pratinjau = tidak dicatat di riwayat dan tidak diarsipkan
  */
 export const generateTranscriptPdf = async (nim, options = {}) => {
@@ -64,6 +64,7 @@ export const generateTranscriptPdf = async (nim, options = {}) => {
     if (options.nomor?.trim()) body.nomor = options.nomor.trim();
     if (options.kurikulum) body.kurikulum = options.kurikulum;
     if (options.pratinjau) body.pratinjau = true;
+    if (options.sumber) body.sumber = options.sumber;
     const res = await axios.post(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}/pdf`, body, {
       headers: getHeaders(),
       responseType: "blob",
@@ -132,11 +133,24 @@ export const resetCurriculum = async (tahun, versi) => {
   }
 };
 
-/** Riwayat transkrip yang dibuat admin. */
-export const getTranscriptLogs = async (limit = 10) => {
+/**
+ * Riwayat transkrip, terbaru dulu: { data: baris, total }.
+ * @param {{ page?: number, limit?: number, q?: string, nim?: string, kurikulum?: string, dari?: string, sampai?: string }} filter
+ */
+export const getTranscriptLogs = async (filter = {}) => {
   try {
-    const res = await axios.get(`${BASE_URL}/transcripts/logs`, { params: { limit }, headers: getHeaders() });
-    return res.data;
+    const params = Object.fromEntries(Object.entries(filter).filter(([, v]) => v));
+    return (await axios.get(`${BASE_URL}/transcripts/logs`, { params, headers: getHeaders() })).data;
+  } catch (err) {
+    return handleApiError(err);
+  }
+};
+
+/** PDF dari riwayat, isinya sama seperti saat dibuat. Tidak menambah riwayat baru. */
+export const getTranscriptLogPdf = async ({ id, nim }) => {
+  try {
+    const res = await axios.get(`${BASE_URL}/transcripts/logs/${id}/pdf`, { headers: getHeaders(), responseType: "blob" });
+    return { status: "success", blob: res.data, filename: `transkrip-${nim}.pdf` };
   } catch (err) {
     return handleApiError(err);
   }

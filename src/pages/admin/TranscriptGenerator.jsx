@@ -13,7 +13,8 @@ import CurriculumNotes from "@/components/admin/transcript/CurriculumNotes";
 import CurriculumToggle from "@/components/admin/transcript/CurriculumToggle";
 import PdfPreviewDialog from "@/components/admin/transcript/PdfPreviewDialog";
 import StudentSearch, { NIM_PATTERN } from "@/components/admin/transcript/StudentSearch";
-import { fmt2 } from "@/components/admin/transcript/format";
+import TranscriptLogTable from "@/components/admin/transcript/TranscriptLogTable";
+import { fmt2, formatDateTime } from "@/components/admin/transcript/format";
 import { useToast } from "@/utils/hooks/useToast";
 import {
   getTranscript,
@@ -29,8 +30,6 @@ const TABS = [
 ];
 // Ditampilkan di Catatan mata kuliah, jadi tidak diulang di kartu Peringatan data
 const MAPPING_CODES = new Set(["OUTSIDE_CURRICULUM", "CURRICULUM_MAPPED"]);
-const formatDateTime = (iso) =>
-  iso ? new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "-";
 
 const TranscriptGenerator = () => {
   const { showToast } = useToast();
@@ -49,11 +48,18 @@ const TranscriptGenerator = () => {
   const [converting, setConverting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [logs, setLogs] = useState([]);
+  // Transkrip yang sudah pernah dibuat untuk mahasiswa yang sedang dibuka
+  const [sebelumnya, setSebelumnya] = useState(null);
   const loadSeq = useRef(0);
 
   const loadLogs = useCallback(async () => {
-    const res = await getTranscriptLogs(10);
+    const res = await getTranscriptLogs({ limit: 5 });
     if (res.status === "success") setLogs(res.data);
+  }, []);
+
+  const loadSebelumnya = useCallback(async (nim) => {
+    const res = await getTranscriptLogs({ nim, limit: 1 });
+    setSebelumnya(res.status === "success" && res.total > 0 ? { nim, total: res.total, terakhir: res.data[0] } : null);
   }, []);
 
   const loadTranscript = useCallback(
@@ -87,6 +93,7 @@ const TranscriptGenerator = () => {
     setQuery(openNim);
     if (openNim) {
       loadTranscript(openNim);
+      loadSebelumnya(openNim);
       return;
     }
     // Kembali ke tampilan awal; hasil yang masih dimuat diabaikan
@@ -95,7 +102,7 @@ const TranscriptGenerator = () => {
     setError("");
     setTranscript(null);
     setPreviewOpen(false);
-  }, [openNim, loadTranscript]);
+  }, [openNim, loadTranscript, loadSebelumnya]);
 
   const openStudent = (nim) => (nim === openNim ? loadTranscript(nim) : setSearchParams({ nim }));
 
@@ -120,17 +127,23 @@ const TranscriptGenerator = () => {
     [dataWarnings],
   );
 
-  const pdfOptions = { tanggalCetak, nomor, kurikulum: transcript?.kurikulum?.dipakai };
+  const nim = transcript?.mahasiswa.nim;
+  const kurikulumCetak = transcript?.kurikulum?.dipakai;
+  const loadPreview = useCallback(
+    () => generateTranscriptPdf(nim, { tanggalCetak, nomor, kurikulum: kurikulumCetak, pratinjau: true }),
+    [nim, tanggalCetak, nomor, kurikulumCetak],
+  );
 
   const download = async () => {
     setDownloading(true);
-    const res = await generateTranscriptPdf(transcript.mahasiswa.nim, pdfOptions);
+    const res = await generateTranscriptPdf(nim, { tanggalCetak, nomor, kurikulum: kurikulumCetak });
     setDownloading(false);
     if (res.status === "success") {
       saveBlob(res.blob, res.filename);
       setPreviewOpen(false);
       showToast("PDF transkrip berhasil dibuat", "success");
       loadLogs();
+      loadSebelumnya(nim);
     } else {
       showToast(res.message, "error");
     }
@@ -403,6 +416,15 @@ const TranscriptGenerator = () => {
                     <Input id="nomor-dokumen" value={nomor} onChange={(e) => setNomor(e.target.value)} maxLength={100} />
                   </div>
                 </div>
+                {sebelumnya?.nim === m.nim && (
+                  <p role="note" className="rounded-xl bg-[#F4F7FE] p-3 text-xs text-[#2B3674]">
+                    Transkrip mahasiswa ini sudah pernah dibuat {sebelumnya.total} kali, terakhir{" "}
+                    {formatDateTime(sebelumnya.terakhir.created_at)} oleh {sebelumnya.terakhir.admin_name || "-"}.{" "}
+                    <Link to={`/admin/transkrip/riwayat?cari=${m.nim}`} className="font-semibold text-[#4318FF] underline">
+                      Lihat riwayat
+                    </Link>
+                  </p>
+                )}
                 <Button
                   className="w-full"
                   disabled={loading || converting || transcript.mataKuliah.length === 0}
@@ -420,41 +442,22 @@ const TranscriptGenerator = () => {
       {!transcript && !loading && (
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base font-bold text-[#2B3674] flex items-center gap-2">
-            <History className="h-4 w-4" /> Riwayat transkrip
-          </CardTitle>
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-base font-bold text-[#2B3674] flex items-center gap-2">
+              <History className="h-4 w-4" /> Riwayat transkrip
+            </CardTitle>
+            {logs.length > 0 && (
+              <Link to="/admin/transkrip/riwayat" className="text-sm font-semibold text-[#4318FF] hover:underline">
+                Lihat semua
+              </Link>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {logs.length === 0 ? (
             <p className="px-6 pb-6 text-sm text-[#5A6785]">Belum ada transkrip yang dibuat.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-[#2B3674]">
-                <tr>
-                  <th className="px-4 py-2 text-left">Waktu</th>
-                  <th className="px-4 py-2 text-left">Mahasiswa</th>
-                  <th className="px-4 py-2 text-right">IPK</th>
-                  <th className="hidden sm:table-cell px-4 py-2 text-center">Peringatan</th>
-                  <th className="hidden sm:table-cell px-4 py-2 text-left">Dibuat oleh</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map((l) => (
-                  <tr key={l.id} className="border-t border-gray-100">
-                    <td className="px-4 py-2 sm:whitespace-nowrap">{formatDateTime(l.created_at)}</td>
-                    <td className="px-4 py-2">
-                      <button type="button" className="text-left hover:text-[#4318FF]" onClick={() => openStudent(l.nim)}>
-                        <span className="font-semibold">{l.student_name || "-"}</span>
-                        <span className="block text-xs text-[#5A6785]">{l.nim}</span>
-                      </button>
-                    </td>
-                    <td className="px-4 py-2 text-right">{fmt2(l.ipk)}</td>
-                    <td className="hidden sm:table-cell px-4 py-2 text-center">{l.warning_count}</td>
-                    <td className="hidden sm:table-cell px-4 py-2">{l.admin_name || "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <TranscriptLogTable logs={logs} />
           )}
         </CardContent>
       </Card>
@@ -464,8 +467,9 @@ const TranscriptGenerator = () => {
         <PdfPreviewDialog
           open={previewOpen}
           onClose={() => setPreviewOpen(false)}
-          mahasiswa={m}
-          options={pdfOptions}
+          title={`Pratinjau PDF${kurikulumCetak ? ` · Kurikulum ${kurikulumCetak}` : ""}`}
+          description={`${m.nama || "-"} · ${m.nim}`}
+          loadPdf={loadPreview}
           warnings={[
             unmappedCount > 0 && `${unmappedCount} mata kuliah belum punya tujuan konversi dan dicetak di bagian terpisah.`,
             otherWarnings > 0 && `Ada ${otherWarnings} peringatan data yang sebaiknya diperiksa dulu.`,
