@@ -43,7 +43,7 @@ import { STATUS_LABEL_ADMIN } from "../../../utils/constant";
 import BASE_URL from "../../../utils/api";
 import { getSignedUrl } from "../../../utils/api/storage";
 import RequirementChecklist from "../../event/RequirementChecklist";
-import TranscriptAttachButton from "./TranscriptAttachButton";
+import TranscriptCreateLink from "./TranscriptCreateLink";
 import EventAdminPanel from "../../event/EventAdminPanel";
 import PageHeader from "@/components/ui/PageHeader";
 
@@ -392,6 +392,7 @@ const RequestDetail = () => {
           ) : (
           <ActionPanel
             status={requestDetail?.status}
+            requestId={id}
             requestType={requestDetail?.type}
             nim={requestDetail?.nim}
             needsStatementLetter={requestDetail?.needs_statement_letter}
@@ -509,7 +510,7 @@ const RequestDetail = () => {
                             )}
                           </span>
                         </div>
-                        <p className="text-sm text-gray-700 leading-relaxed mb-2">
+                        <p className="text-sm text-gray-700 leading-relaxed mb-2 whitespace-pre-wrap break-words">
                           {activity.message}
                         </p>
                         {activity.url && (
@@ -621,6 +622,7 @@ const RequestDetail = () => {
 
 const ActionPanel = ({
   status,
+  requestId,
   requestType,
   nim,
   needsStatementLetter,
@@ -677,6 +679,7 @@ const ActionPanel = ({
           <CardDescription>Pilih tindakan untuk pengajuan ini</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {requestType === "Transkrip Nilai" && <TranscriptCreateLink requestId={requestId} nim={nim} />}
           <Button
             className="w-full justify-start gap-2 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl"
             disabled={isLoadingAction}
@@ -810,6 +813,7 @@ const ActionPanel = ({
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
+            {requestType === "Transkrip Nilai" && <TranscriptCreateLink requestId={requestId} nim={nim} />}
             <div className="space-y-2">
               <Label htmlFor="proc-message" className="font-bold text-[#2B3674]">
                 Pesan Balasan
@@ -823,7 +827,7 @@ const ActionPanel = ({
               />
             </div>
 
-            {requestType === "Transkrip Nilai" && <TranscriptAttachButton nim={nim} setFile={setFile} />}
+            
 
             <div className="space-y-2">
               <div className="flex items-center justify-between flex-wrap gap-1">

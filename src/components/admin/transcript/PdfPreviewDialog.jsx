@@ -6,8 +6,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 // Browser ponsel umumnya tidak bisa menampilkan PDF di dalam halaman
 const bisaTampil = () => navigator.pdfViewerEnabled !== false;
 
+const UNDUH = { label: "Unduh PDF", busyLabel: "Membuat PDF...", icon: Download };
+
 /** Isi terpisah supaya pratinjau dibuat ulang setiap kali jendela dibuka. */
-const PreviewBody = ({ loadPdf, warnings = [], downloading, onDownload, onClose }) => {
+const PreviewBody = ({ loadPdf, warnings = [], action = UNDUH, downloading, onDownload, onClose }) => {
+  const Icon = action.icon;
   const [pdf, setPdf] = useState(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
@@ -77,8 +80,8 @@ const PreviewBody = ({ loadPdf, warnings = [], downloading, onDownload, onClose 
           Kembali
         </Button>
         <Button disabled={!url || downloading} onClick={() => onDownload(pdf)}>
-          {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-          {downloading ? "Membuat PDF..." : "Unduh PDF"}
+          {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}
+          {downloading ? action.busyLabel : action.label}
         </Button>
       </div>
     </>
@@ -88,6 +91,7 @@ const PreviewBody = ({ loadPdf, warnings = [], downloading, onDownload, onClose 
 /**
  * Lihat PDF transkrip sebelum diunduh.
  * loadPdf (harus stabil, pakai useCallback) mengembalikan { status, blob, filename }; onDownload menerima hasilnya.
+ * action = { label, busyLabel, icon } untuk tombol utama, bawaan "Unduh PDF".
  */
 const PdfPreviewDialog = ({ open, onClose, title, description, ...body }) => (
   <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
