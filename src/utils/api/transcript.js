@@ -33,11 +33,16 @@ export const searchTranscriptStudents = async (q) => {
   }
 };
 
-/** Data transkrip (pratinjau) satu NIM. refresh=true melewati cache server. */
-export const getTranscript = async (nim, refresh = false) => {
+/**
+ * Data transkrip (pratinjau) satu NIM.
+ * @param {string} nim
+ * @param {{ refresh?: boolean, kurikulum?: string }} [options] refresh melewati cache server;
+ *   kurikulum kosong = default dari angkatan di NIM
+ */
+export const getTranscript = async (nim, { refresh = false, kurikulum } = {}) => {
   try {
     const res = await axios.get(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}`, {
-      params: refresh ? { refresh: 1 } : undefined,
+      params: { ...(refresh && { refresh: 1 }), ...(kurikulum && { kurikulum }) },
       headers: getHeaders(),
     });
     return res.data;
@@ -49,13 +54,14 @@ export const getTranscript = async (nim, refresh = false) => {
 /**
  * Buat PDF transkrip. Mengembalikan { status: "success", blob, filename } atau { status: "fail", message }.
  * @param {string} nim
- * @param {{ tanggalCetak?: string, nomor?: string }} [options]
+ * @param {{ tanggalCetak?: string, nomor?: string, kurikulum?: string }} [options]
  */
 export const generateTranscriptPdf = async (nim, options = {}) => {
   try {
     const body = {};
     if (options.tanggalCetak) body.tanggalCetak = options.tanggalCetak;
     if (options.nomor?.trim()) body.nomor = options.nomor.trim();
+    if (options.kurikulum) body.kurikulum = options.kurikulum;
     const res = await axios.post(`${BASE_URL}/transcripts/${encodeURIComponent(nim)}/pdf`, body, {
       headers: getHeaders(),
       responseType: "blob",

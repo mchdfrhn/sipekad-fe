@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Loading";
 import DatePicker from "@/components/ui/DatePicker";
+import CustomSelect from "@/components/ui/CustomSelect";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/utils/hooks/useToast";
 import {
@@ -47,18 +48,20 @@ const TranscriptGenerator = () => {
   }, []);
 
   const loadTranscript = useCallback(
-    async (nim, refresh = false) => {
+    async (nim, { refresh = false, kurikulum } = {}) => {
+      // Muat ulang atau ganti kurikulum: data lama tetap tampil sampai yang baru datang
+      const keep = refresh || Boolean(kurikulum);
       setShowSuggestions(false);
       setLoading(true);
       setError("");
-      if (!refresh) setTranscript(null);
-      const res = await getTranscript(nim, refresh);
+      if (!keep) setTranscript(null);
+      const res = await getTranscript(nim, { refresh, kurikulum });
       if (res.status === "success") {
         setTranscript(res.data);
         setSearchParams({ nim }, { replace: true });
       } else {
         setError(res.message);
-        if (!refresh) setTranscript(null);
+        if (!keep) setTranscript(null);
       }
       setLoading(false);
     },
@@ -124,7 +127,11 @@ const TranscriptGenerator = () => {
   const download = async () => {
     setConfirmOpen(false);
     setDownloading(true);
-    const res = await generateTranscriptPdf(transcript.mahasiswa.nim, { tanggalCetak, nomor });
+    const res = await generateTranscriptPdf(transcript.mahasiswa.nim, {
+      tanggalCetak,
+      nomor,
+      kurikulum: transcript.kurikulum?.dipakai,
+    });
     setDownloading(false);
     if (res.status === "success") {
       saveBlob(res.blob, res.filename);
@@ -138,6 +145,7 @@ const TranscriptGenerator = () => {
   const m = transcript?.mahasiswa;
   const portal = transcript?.portal;
   const hitung = transcript?.hitung;
+  const kurikulum = transcript?.kurikulum;
 
   return (
     <div className="space-y-4">
@@ -226,7 +234,7 @@ const TranscriptGenerator = () => {
                       {m.status ? ` · ${m.status}` : ""}
                     </CardDescription>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => loadTranscript(m.nim, true)} disabled={loading}>
+                  <Button variant="outline" size="sm" onClick={() => loadTranscript(m.nim, { refresh: true, kurikulum: kurikulum?.dipakai })} disabled={loading}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
                     Muat ulang dari portal
                   </Button>
@@ -246,6 +254,7 @@ const TranscriptGenerator = () => {
                       <th className="px-3 py-2 text-center w-10">No</th>
                       <th className="px-3 py-2 text-left">Kode</th>
                       <th className="px-3 py-2 text-left">Mata Kuliah</th>
+                      <th className="px-3 py-2 text-center">Smt</th>
                       <th className="px-3 py-2 text-center">SKS</th>
                       <th className="px-3 py-2 text-center">Huruf</th>
                       <th className="px-3 py-2 text-right">Bobot</th>
@@ -263,6 +272,7 @@ const TranscriptGenerator = () => {
                             {flagged && <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-amber-500" aria-label="Ada peringatan" />}
                           </td>
                           <td className="px-3 py-2">{mk.nama}</td>
+                          <td className="px-3 py-2 text-center">{mk.semester ?? "-"}</td>
                           <td className="px-3 py-2 text-center">{mk.sks}</td>
                           <td className="px-3 py-2 text-center font-semibold">{mk.huruf || "-"}</td>
                           <td className="px-3 py-2 text-right">{fmt2(mk.bobot)}</td>
@@ -342,6 +352,24 @@ const TranscriptGenerator = () => {
                 <CardTitle className="text-base font-bold text-[#2B3674]">Cetak PDF</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
+                {kurikulum && (
+                  <div className={`space-y-1 ${loading ? "pointer-events-none opacity-60" : ""}`}>
+                    <label className="text-sm font-semibold text-[#2B3674]">Kurikulum</label>
+                    <CustomSelect
+                      value={kurikulum.dipakai}
+                      onChange={(value) => loadTranscript(m.nim, { kurikulum: value })}
+                      options={kurikulum.pilihan.map((k) => ({
+                        value: k,
+                        label: k === kurikulum.bawaan ? `${k} (sesuai NIM)` : k,
+                      }))}
+                    />
+                    {!kurikulum.dipetakan && (
+                      <p className="text-xs text-[#718096]">
+                        Sebaran mata kuliah prodi ini belum tersedia. Semester diambil dari portal.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-1">
                   <label className="text-sm font-semibold text-[#2B3674]">Tanggal cetak</label>
                   <DatePicker value={tanggalCetak} onChange={setTanggalCetak} />
@@ -354,7 +382,7 @@ const TranscriptGenerator = () => {
                 </div>
                 <Button
                   className="w-full"
-                  disabled={downloading || transcript.mataKuliah.length === 0}
+                  disabled={downloading || loading || transcript.mataKuliah.length === 0}
                   onClick={() => (seriousWarnings.length ? setConfirmOpen(true) : download())}
                 >
                   {downloading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
